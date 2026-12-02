@@ -64,9 +64,14 @@ def _fetch(symbol: str, start: str, end: str) -> pd.DataFrame:
     raise RuntimeError(f"{symbol}: {last_error}")
 
 
+def fetch_end() -> str:
+    """Chart request end, a couple of days past today so the last session is included."""
+    return (pd.Timestamp.utcnow().normalize() + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+
+
 def download(start: str = "2004-01-01", end: str | None = None, refresh: bool = False) -> dict:
     if end is None:
-        end = (pd.Timestamp.utcnow().normalize() + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+        end = fetch_end()
     folder = cache_dir()
     folder.mkdir(parents=True, exist_ok=True)
     symbols = list(UNIVERSE) + [MARKET, CASH]

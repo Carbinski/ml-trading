@@ -127,7 +127,7 @@ python src/backtest/run.py backtest --final
 
 The 59-name result is one survivor list. A later check, fixed before looking at the new names' returns:
 
-- Pull the current Wikipedia S&P 500 table and drop the original 59 names, plus the other share class where one is already in that list (GOOG next to GOOGL).
+- Pull the current Wikipedia S&P 500 table and drop the original 59 names, plus the other share class where one is already in that list (GOOG next to GOOGL). A rerun uses the stored manifest in `data/backtest-holdout`. `download_holdout(refresh=True)` fetches the page again.
 - Score the frozen 12-1 rule on that book. Also score a post-addition version that blanks prices from before the Wikipedia join date, a hash split of the long-history names, a split by train-window total return, and 20 random-quintile placebos.
 - New ideas (sector-neutral ranks, a 200-session SPY filter, inverse-vol weights, nearness to the 12-month high) are accepted or rejected on the original train and validation windows only. The disjoint book confirms at most one accepted idea, once.
 
@@ -155,7 +155,7 @@ Stop this continuation when both rounds accept nothing, or when one idea is acce
 
 Fixed before any Tokyo return is scored. The US champion is not changed by this run.
 
-- Universe: current Nikkei 225 members from the English Wikipedia components list. The Yahoo symbol is the JPX code plus `.T`, including the alphanumeric codes. A failed download is counted and dropped. Returns do not decide membership.
+- Universe: current Nikkei 225 members from the English Wikipedia components list. The Yahoo symbol is the JPX code plus `.T`, including the alphanumeric codes. A failed download is counted and dropped. Returns do not decide membership. A rerun uses the stored manifest in `data/backtest-tse`. `download_tse(refresh=True)` fetches the page again.
 - Rule: `xsmom-12-1-top20`, same costs, lag, gross cap, and month-end schedule.
 - Calendar: the Nikkei 225 price index. It does not include dividends. Selection is versus equal weight of the same names. A comparison with the price index is not a total-return comparison and is not the US SPY gap.
 - Cash: a constant price. The premium is versus a zero yen return, not versus a Japanese T-bill fund.

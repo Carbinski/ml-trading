@@ -1,6 +1,9 @@
+import json
+
 import pandas as pd
 
-from src.backtest.tse import drop_broken_series, parse_nikkei_html
+from src.backtest.serialize import write_payload
+from src.backtest.tse import BENCHMARK_NAME, download_tse, drop_broken_series, parse_nikkei_html
 
 HTML = """
 <h2 id="Components">Components</h2>
@@ -26,10 +29,6 @@ def test_parser_reads_components_and_skips_the_statistics_section():
 
 
 def test_parser_dedupes_and_stops_before_statistics():
-    padded = HTML + "".join(
-        f'<h3 id="X{i}">X</h3><a href="?topSearchStr={8000 + i}">x</a>' for i in range(210)
-    )
-    # Insert padding inside the components section, before Statistics.
     padded = HTML.replace(
         '<h2 id="Statistics">',
         "".join(f'<a href="?topSearchStr={8000 + i}">x</a>' for i in range(210)) + '<h2 id="Statistics">',
@@ -56,3 +55,29 @@ def test_a_one_day_triple_is_dropped_and_a_double_is_kept():
     kept, broken = drop_broken_series(prices, max_jump=2.0)
     assert broken == ["JUMP.T"]
     assert list(kept.columns) == ["KEEP.T"]
+
+
+def test_a_stored_list_is_reused_without_fetching_wikipedia(monkeypatch, tmp_path):
+    manifest = {
+        "names": [{"code": "7203", "yahoo": "7203.T", "sector": "Automotive"}],
+        "errors": {},
+        "benchmark": "^N225",
+        "cash": "zero yen return",
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    (tmp_path / "7203.T.csv").write_text("Date,Adj Close\n2020-01-02,1\n")
+    (tmp_path / f"{BENCHMARK_NAME}.csv").write_text("Date,Adj Close\n2020-01-02,1\n")
+    monkeypatch.setattr("src.backtest.tse.tse_cache_dir", lambda: tmp_path)
+
+    def _refuse() -> str:
+        raise AssertionError("Wikipedia was fetched for a stored list")
+
+    monkeypatch.setattr("src.backtest.tse.fetch_nikkei_html", _refuse)
+    loaded = download_tse()
+    assert loaded["names"] == manifest["names"]
+
+
+def test_result_json_uses_null_for_missing_numbers(tmp_path):
+    dest = tmp_path / "out.json"
+    write_payload(dest, {"sharpe": float("nan"), "name": "x"})
+    assert '"sharpe": null' in dest.read_text()

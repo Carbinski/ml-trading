@@ -1,9 +1,12 @@
+import json
+
 import numpy as np
 import pandas as pd
 
-from src.backtest.constants import UNIVERSE
+from src.backtest.constants import CASH, MARKET, UNIVERSE
 from src.backtest.holdout import (
     cohort_half,
+    download_holdout,
     exclusion_set,
     filter_holdout,
     yahoo_symbol,
@@ -58,6 +61,28 @@ def parse_rows():
         added = unescape(re.sub(r"<[^>]+>", "", cells[5])).strip()
         records.append({"symbol": symbol.group(1), "sector": sector, "added": added})
     return records
+
+
+def test_a_stored_holdout_list_is_reused_without_fetching_wikipedia(monkeypatch, tmp_path):
+    manifest = {
+        "source": "stored",
+        "n_requested": 1,
+        "n_kept": 1,
+        "errors": {},
+        "names": [{"symbol": "MMM", "wiki": "MMM", "sector": "Industrials", "added": "1957-03-04"}],
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    (tmp_path / "MMM.csv").write_text("Date,Adj Close\n2020-01-02,1\n")
+    (tmp_path / f"{MARKET}.csv").write_text("Date,Adj Close\n2020-01-02,1\n")
+    (tmp_path / f"{CASH}.csv").write_text("Date,Adj Close\n2020-01-02,1\n")
+    monkeypatch.setattr("src.backtest.holdout.holdout_cache_dir", lambda: tmp_path)
+
+    def _refuse() -> str:
+        raise AssertionError("Wikipedia was fetched for a stored holdout list")
+
+    monkeypatch.setattr("src.backtest.holdout.fetch_sp500_html", _refuse)
+    loaded = download_holdout()
+    assert loaded["names"] == manifest["names"]
 
 
 def test_hash_halves_are_stable_and_cover_both_sides():

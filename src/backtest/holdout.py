@@ -29,7 +29,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.backtest.constants import CASH, MARKET, REPO_ROOT, UNIVERSE, cache_dir
-from src.backtest.data import USER_AGENT, _fetch, _read_series
+from src.backtest.data import USER_AGENT, _fetch, _read_series, fetch_end
 from src.backtest.market import Market
 
 WIKI_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
@@ -122,7 +122,7 @@ def filter_holdout(records: list[dict[str, str]]) -> list[dict[str, str]]:
 
 def _download_symbols(symbols: list[str], folder: Path, refresh: bool = False) -> dict[str, str]:
     folder.mkdir(parents=True, exist_ok=True)
-    end = (pd.Timestamp.utcnow().normalize() + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+    end = fetch_end()
     errors: dict[str, str] = {}
 
     def one(symbol: str) -> str:
@@ -147,28 +147,62 @@ def _download_symbols(symbols: list[str], folder: Path, refresh: bool = False) -
     return errors
 
 
+def _ensure_benchmark(symbol: str, folder: Path, refresh: bool) -> None:
+    dest = folder / f"{symbol}.csv"
+    source = cache_dir() / f"{symbol}.csv"
+    if dest.exists() and not refresh:
+        return
+    if source.exists() and not refresh:
+        shutil.copy(source, dest)
+        print(f"{symbol}: copied from the original cache")
+        return
+    frame = _fetch(symbol, "2004-01-01", fetch_end())
+    frame.to_csv(dest, index=False)
+    print(f"{symbol}: downloaded")
+
+
 def download_holdout(refresh: bool = False) -> dict:
+    """Download the holdout cache.
+
+    A stored manifest is the membership list. A rerun does not fetch Wikipedia
+    again unless ``refresh`` is true, so a constituent-page edit cannot change
+    a finished study.
+    """
     folder = holdout_cache_dir()
     folder.mkdir(parents=True, exist_ok=True)
+    manifest_path = folder / "manifest.json"
+    if manifest_path.exists() and not refresh:
+        manifest = json.loads(manifest_path.read_text())
+        missing = [
+            row["symbol"]
+            for row in manifest["names"]
+            if not (folder / f"{row['symbol']}.csv").exists()
+        ]
+        bench_missing = [symbol for symbol in (MARKET, CASH) if not (folder / f"{symbol}.csv").exists()]
+        if not missing and not bench_missing:
+            print(f"using stored holdout list, {manifest['n_kept']} names")
+            return manifest
+        if missing:
+            errors = dict(manifest.get("errors", {}))
+            errors.update(_download_symbols(missing, folder, refresh=False))
+            manifest["errors"] = errors
+            manifest_path.write_text(json.dumps(manifest, indent=2))
+        for symbol in bench_missing:
+            try:
+                _ensure_benchmark(symbol, folder, refresh=False)
+            except Exception as exc:  # noqa: BLE001
+                print(f"{symbol}: ERROR {exc}")
+        print(f"using stored holdout list, {manifest['n_kept']} names")
+        return manifest
     records = filter_holdout(parse_sp500_html(fetch_sp500_html()))
     print(f"holdout names after dropping the original universe: {len(records)}")
     errors = _download_symbols([row["symbol"] for row in records], folder, refresh=refresh)
     for symbol in (MARKET, CASH):
-        dest = folder / f"{symbol}.csv"
-        source = cache_dir() / f"{symbol}.csv"
-        if dest.exists() and not refresh:
-            continue
-        if source.exists() and not refresh:
-            shutil.copy(source, dest)
-            print(f"{symbol}: copied from the original cache")
-        else:
-            try:
-                frame = _fetch(symbol, "2004-01-01", (pd.Timestamp.utcnow() + pd.Timedelta(days=2)).strftime("%Y-%m-%d"))
-                frame.to_csv(dest, index=False)
-                print(f"{symbol}: downloaded")
-            except Exception as exc:  # noqa: BLE001
-                errors[symbol] = str(exc)
-                print(f"{symbol}: ERROR {exc}")
+        try:
+            _ensure_benchmark(symbol, folder, refresh=refresh)
+        except Exception as exc:  # noqa: BLE001
+            errors[symbol] = str(exc)
+            print(f"{symbol}: ERROR {exc}")
     kept = [row for row in records if (folder / f"{row['symbol']}.csv").exists() and row["symbol"] not in errors]
     manifest = {
         "source": WIKI_URL,

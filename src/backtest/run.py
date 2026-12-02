@@ -23,6 +23,7 @@ from src.backtest.engine import BacktestResult, run_backtest
 from src.backtest.ideas import REGISTRY, load_ideas
 from src.backtest.market import Market
 from src.backtest.metrics import WindowMetrics, summarize_window, window_slice
+from src.backtest.serialize import write_payload
 from src.backtest.strategies import CrossSectionalMomentum, EqualWeightMonthly
 
 
@@ -221,7 +222,7 @@ def run_strategy(name: str, include_test: bool, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     suffix = "final" if include_test else "score"
     dest = out_dir / f"{strategy.name}_{suffix}.json"
-    dest.write_text(json.dumps(payload, indent=2))
+    write_payload(dest, payload)
     print(f"wrote {dest}")
     return payload
 

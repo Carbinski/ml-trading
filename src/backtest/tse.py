@@ -18,7 +18,6 @@ history covers the preferred dates, those dates match the US study.
 from __future__ import annotations
 
 import json
-import math
 import re
 import sys
 import urllib.request
@@ -32,12 +31,13 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.backtest.constants import REPO_ROOT
-from src.backtest.data import USER_AGENT, _fetch, _read_series
+from src.backtest.data import USER_AGENT, _fetch, _read_series, fetch_end
 from src.backtest.engine import run_backtest
-from src.backtest.generalize import PLACEBO_SEEDS, RandomQuintile, _contributors, _pack, _print_windows, _score
 from src.backtest.holdout import long_history_names, subset_market
 from src.backtest.market import Market
 from src.backtest.run import resolve_windows, write_plot
+from src.backtest.score import PLACEBO_SEEDS, RandomQuintile, evaluate_book, pack_window, score_windows
+from src.backtest.serialize import write_payload
 from src.backtest.strategies import CrossSectionalMomentum, EqualWeightMonthly
 
 WIKI_URL = "https://en.wikipedia.org/wiki/Nikkei_225"
@@ -80,20 +80,41 @@ def fetch_nikkei_html() -> str:
         return response.read().decode("utf-8", "replace")
 
 
-def _download_one(symbol: str, yahoo: str, folder: Path, refresh: bool) -> str:
-    path = folder / f"{symbol}.csv"
+def _download_one(file_stem: str, yahoo: str, folder: Path, refresh: bool) -> str:
+    path = folder / f"{file_stem}.csv"
     if path.exists() and not refresh:
         return "cached"
-    frame = _fetch(yahoo, "2004-01-01", "2026-12-03")
+    frame = _fetch(yahoo, "2004-01-01", fetch_end())
     frame.to_csv(path, index=False)
     return f"rows={len(frame)}"
 
 
 def download_tse(refresh: bool = False) -> dict:
+    """Download the Nikkei cache.
+
+    A stored manifest is the membership list. A rerun does not fetch Wikipedia
+    again unless ``refresh`` is true.
+    """
     folder = tse_cache_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    records = parse_nikkei_html(fetch_nikkei_html())
-    errors: dict[str, str] = {}
+    manifest_path = folder / "manifest.json"
+    if manifest_path.exists() and not refresh:
+        stored = json.loads(manifest_path.read_text())
+        records = stored["names"]
+        errors = dict(stored.get("errors", {}))
+        print(f"using stored Nikkei list, {len(records)} names")
+        pending = [
+            record
+            for record in records
+            if record["yahoo"] not in errors and not (folder / f"{record['yahoo']}.csv").exists()
+        ]
+        if not pending and (folder / f"{BENCHMARK_NAME}.csv").exists():
+            print(f"kept {len(records) - len(errors)} names, failed {len(errors)}")
+            return stored
+    else:
+        records = parse_nikkei_html(fetch_nikkei_html())
+        errors = {}
+        pending = records
 
     def one(record: dict[str, str]) -> tuple[str, str]:
         try:
@@ -103,12 +124,14 @@ def download_tse(refresh: bool = False) -> dict:
             return record["yahoo"], f"ERROR {exc}"
 
     with ThreadPoolExecutor(max_workers=6) as pool:
-        futures = [pool.submit(one, record) for record in records]
+        futures = [pool.submit(one, record) for record in pending]
         for index, future in enumerate(as_completed(futures), start=1):
             symbol, status = future.result()
-            print(f"[{index}/{len(records)}] {symbol}: {status}", flush=True)
+            print(f"[{index}/{len(pending)}] {symbol}: {status}", flush=True)
             if status.startswith("ERROR"):
                 errors[symbol] = status
+            else:
+                errors.pop(symbol, None)
 
     bench = _download_one(BENCHMARK_NAME, BENCHMARK_YAHOO, folder, refresh)
     print(f"{BENCHMARK_NAME}: {bench}", flush=True)
@@ -137,13 +160,12 @@ def drop_broken_series(prices: pd.DataFrame, max_jump: float = 2.0) -> tuple[pd.
     return prices.drop(columns=broken), broken
 
 
-def load_tse() -> tuple[Market, list[dict[str, str]], list[str]]:
+def load_tse() -> tuple[Market, list[str]]:
     folder = tse_cache_dir()
     manifest = json.loads((folder / "manifest.json").read_text())
     errors = set(manifest.get("errors", {}))
     columns = []
     sectors: dict[str, str] = {}
-    kept: list[dict[str, str]] = []
     for record in manifest["names"]:
         symbol = record["yahoo"]
         if symbol in errors or not (folder / f"{symbol}.csv").exists():
@@ -153,7 +175,6 @@ def load_tse() -> tuple[Market, list[dict[str, str]], list[str]]:
             continue
         columns.append(series)
         sectors[symbol] = record["sector"]
-        kept.append(record)
     if len(columns) < MIN_NAMES:
         raise RuntimeError(f"only {len(columns)} Tokyo names loaded, need {MIN_NAMES}")
     prices = pd.concat(columns, axis=1).sort_index()
@@ -167,31 +188,12 @@ def load_tse() -> tuple[Market, list[dict[str, str]], list[str]]:
     cash = pd.Series(100.0, index=calendar, name="ZERO")
     benchmark = benchmark.reindex(calendar)
     market = Market(prices=prices, spy=benchmark, cash=cash, sectors=sectors)
-    return market, kept, broken
+    return market, broken
 
 
 def _equal_weight(market: Market) -> dict:
-    _, scored = _score(market, EqualWeightMonthly(), include_test=True)
-    return {name: _pack(metrics) for name, metrics in scored.items()}
-
-
-def _evaluate(market: Market, label: str) -> dict:
-    strategy = CrossSectionalMomentum()
-    result, scored = _score(market, strategy, include_test=True)
-    _print_windows(f"{label} / {strategy.name} / n={market.prices.shape[1]}", scored)
-    windows = resolve_windows(market.prices.index)
-    start, end = windows["test"]
-    contributors = _contributors(result, market.prices, start, end)
-    top = ", ".join(f"{row['symbol']} {row['pnl']:.3f}" for row in contributors["top"][:5])
-    print(f"  test top pnl: {top} | top5 share {contributors['top5_share_of_total_pnl']:.2f}")
-    bench = None
-    return {
-        "n_names": int(market.prices.shape[1]),
-        "metrics": {name: _pack(metrics) for name, metrics in scored.items()},
-        "test_contributors": contributors,
-        "result": result,
-        "benchmark_result_unused": bench,
-    }
+    _, scored = score_windows(market, EqualWeightMonthly(), include_test=True)
+    return {name: pack_window(metrics) for name, metrics in scored.items()}
 
 
 def _plot(market: Market, result, filename: str) -> None:
@@ -213,25 +215,24 @@ def _plot(market: Market, result, filename: str) -> None:
 
 
 def main() -> None:
-    download_tse()
-    market, kept, broken = load_tse()
+    manifest = download_tse()
+    market, broken = load_tse()
     print("dropped broken adjusted series:", ", ".join(broken) if broken else "none")
-    manifest = json.loads((tse_cache_dir() / "manifest.json").read_text())
     windows = resolve_windows(market.prices.index)
     print("windows")
     for name, (start, end) in windows.items():
         print(f"  {name}: {start.date()} .. {end.date() if end is not None else market.prices.index.max().date()}")
-    full = _evaluate(market, "Tokyo current members")
+    full = evaluate_book(market, "Tokyo current members", CrossSectionalMomentum())
     long_names = long_history_names(market)
     print(f"long history through 2005: {len(long_names)}")
     long_market = subset_market(market, long_names)
-    long_eval = _evaluate(long_market, "Tokyo listed by 2005")
+    long_eval = evaluate_book(long_market, "Tokyo listed by 2005", CrossSectionalMomentum())
     _plot(long_market, long_eval["result"], "tse-long-history.png")
 
     real = long_eval["metrics"]["test"]["selection_mean_annual"]
     placebo_selection = []
     for seed in PLACEBO_SEEDS:
-        _, scored = _score(long_market, RandomQuintile(seed), include_test=True)
+        _, scored = score_windows(long_market, RandomQuintile(seed), include_test=True)
         placebo_selection.append(scored["test"].selection_mean_annual)
         print(f"placebo {seed}: test selection {scored['test'].selection_mean_annual:.4f}")
     below = sum(value < real for value in placebo_selection)
@@ -250,7 +251,7 @@ def main() -> None:
     )
 
     def public(blob: dict) -> dict:
-        return {key: value for key, value in blob.items() if key not in {"result", "benchmark_result_unused"}}
+        return {key: value for key, value in blob.items() if key != "result"}
 
     payload = {
         "market": "Tokyo Stock Exchange, current Nikkei 225",
@@ -277,29 +278,7 @@ def main() -> None:
         "placebo": placebo,
     }
     dest = REPO_ROOT / "results" / "backtest" / "tse.json"
-
-    def _default(obj):
-        if isinstance(obj, (np.floating, float)):
-            value = float(obj)
-            if math.isnan(value):
-                return None
-            return value
-        if isinstance(obj, (np.integer, int)):
-            return int(obj)
-        if isinstance(obj, pd.Timestamp):
-            return obj.strftime("%Y-%m-%d")
-        raise TypeError(f"{type(obj).__name__} is not JSON serializable")
-
-    def _clean(obj):
-        if isinstance(obj, dict):
-            return {key: _clean(value) for key, value in obj.items()}
-        if isinstance(obj, list):
-            return [_clean(value) for value in obj]
-        if isinstance(obj, float) and math.isnan(obj):
-            return None
-        return obj
-
-    dest.write_text(json.dumps(_clean(payload), indent=2, default=_default))
+    write_payload(dest, payload)
     print(f"wrote {dest}")
 
 

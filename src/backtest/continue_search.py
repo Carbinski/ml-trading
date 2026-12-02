@@ -8,22 +8,19 @@ for the single idea with the highest validation active Sharpe.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
-
-import numpy as np
-import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.backtest.accept import decide, plateau_ok
 from src.backtest.constants import MIN_SHARPE_OR_ACTIVE_DELTA
 from src.backtest.data import load_market
-from src.backtest.generalize import _pack, _print_windows, _score
+from src.backtest.score import pack_window, print_windows, score_windows
 from src.backtest.holdout import download_holdout, load_holdout, long_history_names, subset_market
 from src.backtest.ideas import REGISTRY, load_ideas
 from src.backtest.ideas.lookback import MomentumLookback
+from src.backtest.serialize import write_payload
 from src.backtest.strategies import CrossSectionalMomentum
 
 ROUND_A = (
@@ -40,8 +37,8 @@ LOOKBACK_NEIGHBORS = (63, 189)
 
 
 def _trial(market, champion: dict, strategy) -> dict:
-    _, scored = _score(market, strategy, include_test=False)
-    _print_windows(strategy.name, scored)
+    _, scored = score_windows(market, strategy, include_test=False)
+    print_windows(strategy.name, scored)
     ok, reasons = decide(
         champion["validation"],
         champion["train"],
@@ -53,8 +50,8 @@ def _trial(market, champion: dict, strategy) -> dict:
         "family": strategy.family,
         "accepted": ok,
         "reasons": reasons,
-        "train": _pack(scored["train"]),
-        "validation": _pack(scored["validation"]),
+        "train": pack_window(scored["train"]),
+        "validation": pack_window(scored["validation"]),
         "_validation_metrics": scored["validation"],
     }
 
@@ -77,11 +74,11 @@ def _lookback_plateau(market, champion: dict, trial: dict) -> dict:
     neighbor_rows = []
     for lookback in LOOKBACK_NEIGHBORS:
         name = f"xsmom-{lookback // 21}-1-neighbor"
-        _, scored = _score(market, MomentumLookback(lookback, name), include_test=False)
+        _, scored = score_windows(market, MomentumLookback(lookback, name), include_test=False)
         delta = getattr(scored["validation"], objective) - getattr(champion["validation"], objective)
         neighbor_deltas.append(delta)
         neighbor_rows.append({"name": name, "lookback": lookback, "delta": delta})
-        _print_windows(name, scored)
+        print_windows(name, scored)
     ok, message = plateau_ok(center_delta, neighbor_deltas)
     trial["plateau_objective"] = objective
     trial["plateau_center_delta"] = center_delta
@@ -105,17 +102,17 @@ def _confirm(name: str) -> dict:
     strategy = REGISTRY[name]()
     report = {}
     for label, market in (("long_history", long_market), ("post_addition", post)):
-        _, scored = _score(market, strategy, include_test=True)
-        _print_windows(f"confirm {label} / {name}", scored)
-        report[label] = {window: _pack(metrics) for window, metrics in scored.items()}
+        _, scored = score_windows(market, strategy, include_test=True)
+        print_windows(f"confirm {label} / {name}", scored)
+        report[label] = {window: pack_window(metrics) for window, metrics in scored.items()}
     return report
 
 
 def main() -> None:
     load_ideas()
     market = load_market()
-    _, champion = _score(market, CrossSectionalMomentum(), include_test=False)
-    _print_windows("champion xsmom-12-1-top20", champion)
+    _, champion = score_windows(market, CrossSectionalMomentum(), include_test=False)
+    print_windows("champion xsmom-12-1-top20", champion)
 
     round_a = []
     for name in ROUND_A:
@@ -157,19 +154,9 @@ def main() -> None:
         "confirmation": confirmation,
     }
     dest = Path(__file__).resolve().parents[2] / "results" / "backtest" / "continuation.json"
-    dest.write_text(json.dumps(payload, indent=2, default=_json_default))
+    write_payload(dest, payload)
     print(f"wrote {dest}")
     print(f"accepted: {accepted or 'none'}")
-
-
-def _json_default(obj):
-    if isinstance(obj, (np.floating, float)):
-        return float(obj)
-    if isinstance(obj, (np.integer, int)):
-        return int(obj)
-    if isinstance(obj, pd.Timestamp):
-        return obj.strftime("%Y-%m-%d")
-    raise TypeError(f"{type(obj).__name__} is not JSON serializable")
 
 
 if __name__ == "__main__":
