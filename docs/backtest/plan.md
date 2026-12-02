@@ -1,0 +1,128 @@
+# Stock backtest: design
+
+Research backtest only. No broker, no orders, no paper-trading loop in this round. A later run can paper trade one frozen spec.
+
+The question is whether a pre-registered stock ranking rule has positive expected value after costs on liquid US names, judged out of sample. "EV positive" means two separate statements:
+
+- Premium EV: average return above cash is positive.
+- Selection EV: average return above the equal-weight book of the same names, after the same costs, is positive.
+
+Buy-and-hold already has a historical premium EV. The algorithm is only interesting when selection EV is positive. The search optimizes that, with a drawdown and turnover constraint. The locked test is the only window used to make the EV claim. Validation chooses changes. Train checks that a change did not only fit the validation years.
+
+## Why this shape
+
+Logged next-day return models in this repo have holdout R² at or below zero. A faster model of that same target repeats a coin flip and loses to costs.
+
+The baseline is the classic 12-1 cross-sectional momentum rule (Jegadeesh and Titman): rank names by the return from 12 months ago to 1 month ago, hold the top quintile, rebalance monthly. The skip month avoids the short-term reversal that sits inside a 12-month return. The book is long-only, gross exposure at most 1, rest in short Treasuries (SHY). That is a book a later paper-trading run can actually hold.
+
+## Architecture
+
+```
+Yahoo chart API
+    -> data/backtest-cache/{SYMBOL}.csv   (gitignored)
+    -> Market (prices, SPY, SHY, sector labels)
+    -> Strategy.target_weights(market)     decision-day weights only
+    -> engine: cap gross, lag 1 session, costs, SHY sleeve
+    -> metrics on train / validation
+    -> accept.py vs the current champion
+    -> locked test once, at the end
+```
+
+Modules:
+
+| Piece | Role |
+| --- | --- |
+| `src/backtest/constants.py` | Universe, costs, windows, acceptance numbers |
+| `src/backtest/data.py` | Download and load. Past-only 5-day price fill |
+| `src/backtest/signals.py` | Month-ends, investable mask, momentum, top-fraction weights |
+| `src/backtest/strategies.py` | Baseline momentum and equal-weight benchmark |
+| `src/backtest/engine.py` | Execution, costs, gross cap |
+| `src/backtest/metrics.py` | CAGR, Sharpe, drawdown, turnover, active Sharpe |
+| `src/backtest/accept.py` | Pre-registered accept / reject rule |
+| `src/backtest/ideas/` | One file per later improvement |
+| `src/backtest/run.py` | CLI |
+
+Strategy contract: `target_weights` may use prices through the close of day t. It writes weights on month-end decision days and NaN elsewhere. The engine shifts those weights by one session before they earn a return, then forward-fills until the next decision. Strategies do not shift for execution and do not size above 100% gross. The engine scales any excess down to `MAX_GROSS = 1` and clips negative weights to zero (long-only book).
+
+Calendar is SPY sessions. A name is investable when at least 80% of the last 252 sessions have a price. The momentum book and the equal-weight benchmark use that same mask, so the active return is about ranking, not about listing age.
+
+## Baseline
+
+- Signal: `price[t-21] / price[t-252] - 1`
+- Hold the top 20% by that signal, equal weight
+- Monthly, long-only, unallocated weight in SHY
+- Stock cost 5 bps per dollar of notional traded (`sum |Δw| * 5 bps`, which charges both the buy and the sell)
+- SHY cost 1 bp per dollar traded
+- Execution at the signal close (weight known at t earns the return from t to t+1)
+
+Neighboring settings (shorter lookback, other quintiles) are a sensitivity check after a champion is frozen. They are not a grid search that silently replaces the baseline.
+
+## Data
+
+Universe is a fixed list of liquid US names across sectors in `constants.py`, plus SPY as the market benchmark and SHY as cash. Labels are a coarse static map for later sector caps, not official GICS.
+
+This list is today's survivors. Names that delisted never enter the file, so absolute returns are biased upward. Selection EV versus equal weight of the same list removes the "these companies won" level, and it does not remove every delisting bias. The report states that bias next to the numbers. Prices are split- and dividend-adjusted closes.
+
+If the cache starts late, `resolve_windows` splits the post-warmup sample 50/30/20 by date. That uses only the first and last timestamps.
+
+Preferred windows, end exclusive, fixed before any strategy result:
+
+| Window | Dates | Use |
+| --- | --- | --- |
+| Train | 2006-01-01 to 2015-01-01 | Stability check |
+| Validation | 2015-01-01 to 2022-01-01 | Accept or reject a change |
+| Test | 2022-01-01 onward | One final read |
+
+## Acceptance
+
+A trial is one change. It replaces the champion only when every line below is true on the stored metrics. Thresholds live in `constants.py` and are not retuned after seeing results.
+
+1. Validation Sharpe rises by at least 0.05, or validation active Sharpe versus the costed equal-weight book rises by at least 0.05.
+2. The other of those two does not fall by more than 0.02.
+3. The change beats the champion on calendar-year total return in a strict majority of validation years.
+4. Validation max drawdown is not more than 2 percentage points worse.
+5. Validation annual two-way stock turnover is at most 1.5 times the champion.
+6. Train Sharpe does not fall by more than 0.10.
+7. Validation CAGR stays positive.
+
+A scalar refinement also has to clear a plateau check: the median neighbor keeps at least half the validation objective gain, and no neighbor loses more than 0.02 on that objective. An isolated spike is rejected and the parent stays.
+
+Active Sharpe is the Sharpe ratio of daily (strategy net minus equal-weight net), annualized with 252, cash rate zero. It is an active-return Sharpe, not a beta-adjusted information ratio. Beta and alpha versus the equal-weight book and versus SPY are reported and are not acceptance inputs.
+
+## Explore versus exploit
+
+Each trial has one family tag. A family is tried at most twice: the first version, and one refinement only if the first was accepted.
+
+- Exploit: same signal family as the champion, one mechanical change (volatility scale, rebalance band, horizon blend, weighting).
+- Explore: a different signal family (residual momentum, reversal sleeve, trend filter, sector cap, absolute-momentum filter, inverse-volatility weights).
+
+Each round launches three trials. The first round is two exploits and one explore. After an acceptance, the next round is one refinement of that family and two untried explores. After a rejection, that family is not retried with a smaller tweak. That is the local-maximum guard: failed neighborhoods are left, and untried families still get a turn.
+
+Stop when any of these is true:
+
+- Two rounds in a row accept nothing, and at least two exploit families and three explore families have been tried.
+- Four rounds have run.
+- Ten trials have run.
+
+The locked test is not an input to any of the above.
+
+## Reporting the claim
+
+On the locked test, for the original baseline and the final champion, report premium mean, selection mean, monthly t-stats, CAGR, Sharpe, max drawdown, and turnover, next to equal weight and SPY. Describe premium EV as positive on that window only when the monthly t-stat of strategy minus SHY is above 2. Describe selection EV as positive only when the monthly t-stat of strategy minus equal weight is above 2. A positive point estimate with a smaller t-stat is a positive point estimate, not a confirmed edge. One historical window is not a future trading guarantee.
+
+Trial count is part of the result. Validation-maximized Sharpe is biased upward by the number of tries. The locked test is the confirmation read.
+
+## How to run
+
+```bash
+python src/backtest/run.py download
+python src/backtest/run.py backtest
+python src/backtest/run.py backtest --strategy <idea-name>
+python src/backtest/run.py backtest --final
+```
+
+`BACKTEST_CACHE` overrides the cache directory. `--final` is the locked-test read. Search rounds do not pass it.
+
+## Out of scope here
+
+Paper trading, shorting, leverage above 1, intraday execution, and refitting after the locked test is opened.

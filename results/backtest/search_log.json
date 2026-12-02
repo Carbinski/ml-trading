@@ -1,0 +1,18 @@
+{
+  "champion": "xsmom-12-1-top20",
+  "champion_family": "xsmom",
+  "empty_rounds": 0,
+  "explore_families_tried": [],
+  "exploit_families_tried": [],
+  "stop": false,
+  "trials": [
+    {
+      "id": "baseline",
+      "name": "xsmom-12-1-top20",
+      "family": "xsmom",
+      "role": "reference",
+      "accepted": false,
+      "note": "Starting champion. Not counted as an improvement trial."
+    }
+  ]
+}

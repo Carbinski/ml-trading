@@ -44,6 +44,16 @@ Do these in order. Logged signed next-day return models already have holdout R²
 
 The same list is the todo on [docs/ml/index.md](docs/ml/index.md).
 
+## Stock backtest
+
+Research backtest of a long-only 12-1 momentum book. No broker and no orders. Design, costs, and the accept/reject rule are in [docs/backtest/plan.md](docs/backtest/plan.md).
+
+```bash
+python src/backtest/run.py download
+python src/backtest/run.py backtest
+python src/backtest/run.py backtest --final   # locked test, one confirmation read
+```
+
 ## Loader, cleaning, time split
 
 ```python
