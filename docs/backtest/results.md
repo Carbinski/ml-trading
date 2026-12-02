@@ -6,7 +6,7 @@ Costs: 5 bps per dollar of stock notional, 1 bp for SHY. Gross exposure at most 
 
 ## Champion
 
-Nothing replaced `xsmom-12-1-top20`. It holds the equal-weight top quintile of the 12-1 return (`price[t-21] / price[t-252] - 1`) and parks the rest in SHY.
+Nothing replaced `xsmom-12-1-top20`. It holds the equal-weight top quintile of the 12-1 return (`price[t-21] / price[t-252] - 1`) and parks the rest in SHY. How much of this is a repeatable edge is in `docs/backtest/confidence.md`: low confidence on selection, modest confidence that the book beats cash because it is long stocks.
 
 | Window | Book | CAGR | Sharpe | Active Sharpe | Max DD | Premium t | Selection t |
 | --- | --- | --- | --- | --- | --- | --- | --- |
