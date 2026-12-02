@@ -118,5 +118,20 @@
     "placebo_seeds": 20,
     "placebo_fraction_below_real": 1.0,
     "claim": "No disjoint slice has a selection t-stat above 2. The original test profit is concentrated in five names. The champion is unchanged."
+  },
+  "continuation": {
+    "rounds": 2,
+    "accepted": [],
+    "winner": null,
+    "locked_test_used_to_choose": false,
+    "stop_reason": "Round A and round B both accepted nothing under the original validation rule. The champion is unchanged.",
+    "nearest_miss": {
+      "name": "xsmom-6-1-top20",
+      "validation_sharpe": 1.173,
+      "validation_active_sharpe": 0.579,
+      "validation_max_dd": -0.352,
+      "year_win_fraction": 0.43,
+      "reasons": ["year-win fraction 0.43", "drawdown -0.352 vs -0.298"]
+    }
   }
 }

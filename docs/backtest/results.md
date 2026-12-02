@@ -47,6 +47,19 @@ The stop rule fired after two empty rounds, with two exploit families and four e
 
 A later round, judged on the same validation rule and not used to reopen the search, tried sector-neutral ranks, a 200-session SPY filter, inverse-volatility weights, and a near-high signal. All four were rejected. The SPY filter raised train Sharpe from 0.59 to 1.12 and then lost validation (Sharpe 0.97, active Sharpe -0.15, one validation year won). Details and the disjoint-universe scores are in `docs/backtest/generalization.md`.
 
+The search was then asked to continue. Two more rounds were written down before they were scored. Rejected families were not retried. The same acceptance rule was used. The locked test was not an input. Both rounds accepted nothing, so the champion is unchanged and nothing from these rounds was confirmed on the disjoint book.
+
+| Trial | Val Sharpe | Val active | Val max DD | Result |
+| --- | --- | --- | --- | --- |
+| 12-1 only when dispersion is high | 0.760 | -0.450 | -0.231 | Rejected. No lift. Won no validation year. |
+| 36-month losers, skipping the last year | 0.755 | -0.603 | -0.362 | Rejected. No lift. Drawdown worse. |
+| Lowest 21-day maximum daily return | 1.039 | -0.527 | -0.261 | Rejected. Sharpe unchanged, active Sharpe fell. Turnover 15.5. |
+| Same-calendar-month return | 0.948 | 0.039 | -0.335 | Rejected. No lift. Turnover 19.2. Train Sharpe fell to 0.40. |
+| 6-1 momentum, top quintile | 1.173 | 0.579 | -0.352 | Rejected. Sharpe rose 0.13 and active Sharpe rose 0.26. Drawdown was 5.4 points worse, and it beat the champion in 3 of 7 years. |
+| 12-1, cash through January | 0.985 | 0.127 | -0.298 | Rejected. No lift. |
+
+The 6-1 trial is the closest result in the whole search. Its validation CAGR was 0.278 against the champion's 0.241, and its turnover, 8.19, was inside the 1.5x band. The plateau neighbors were not scored, because `decide()` had already failed. It was not read on the locked test. Shortening the formation window raised the validation objective and deepened the crash, which is the constraint the rule exists to catch.
+
 A shock to prices on and after 2018-01-01 left every strategy's earlier target weights unchanged.
 
 ## Paper trading spec

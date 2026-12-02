@@ -53,6 +53,7 @@ python src/backtest/run.py download
 python src/backtest/run.py backtest
 python src/backtest/run.py backtest --final   # locked test, one confirmation read
 python src/backtest/generalize.py         # disjoint S&P check; does not retune
+python src/backtest/continue_search.py    # two pre-registered rounds; validation only
 ```
 
 ## Loader, cleaning, time split
