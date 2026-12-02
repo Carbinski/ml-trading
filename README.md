@@ -54,6 +54,7 @@ python src/backtest/run.py backtest
 python src/backtest/run.py backtest --final   # locked test, one confirmation read
 python src/backtest/generalize.py         # disjoint S&P check; does not retune
 python src/backtest/continue_search.py    # two pre-registered rounds; validation only
+python src/backtest/tse.py                # same rule on the Nikkei 225; does not retune
 ```
 
 ## Loader, cleaning, time split

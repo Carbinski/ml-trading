@@ -22,5 +22,7 @@ data/backtest-cache/**
 !data/backtest-cache/.gitkeep
 data/backtest-holdout/**
 !data/backtest-holdout/.gitkeep
+data/backtest-tse/**
+!data/backtest-tse/.gitkeep
 
 .DS_Store

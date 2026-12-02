@@ -151,6 +151,19 @@ Round B runs only if round A accepts nothing. Also fixed now, so round A results
 
 Stop this continuation when both rounds accept nothing, or when one idea is accepted. If several ideas pass, keep the one with the highest validation active Sharpe. That one idea is confirmed once on the disjoint long-history book and the post-addition book. Those numbers do not change parameters and do not start another round.
 
+## Tokyo check
+
+Fixed before any Tokyo return is scored. The US champion is not changed by this run.
+
+- Universe: current Nikkei 225 members from the English Wikipedia components list. The Yahoo symbol is the JPX code plus `.T`, including the alphanumeric codes. A failed download is counted and dropped. Returns do not decide membership.
+- Rule: `xsmom-12-1-top20`, same costs, lag, gross cap, and month-end schedule.
+- Calendar: the Nikkei 225 price index. It does not include dividends. Selection is versus equal weight of the same names. A comparison with the price index is not a total-return comparison and is not the US SPY gap.
+- Cash: a constant price. The premium is versus a zero yen return, not versus a Japanese T-bill fund.
+- Windows: `resolve_windows` on that calendar. If the history covers the preferred dates, the dates are the US dates.
+- Second book: members whose first valid price is on or before 2005-01-01.
+- Twenty random quintiles on that long-history book, same construction as the US check.
+- No retune, and no new idea is accepted from Tokyo.
+
 ## Out of scope here
 
 Paper trading, shorting, leverage above 1, intraday execution, and refitting after the locked test is opened.
