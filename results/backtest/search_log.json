@@ -103,5 +103,20 @@
       "train": {"sharpe": 0.625, "active_sharpe": -0.213},
       "note": "Validation weights matched the baseline exactly. The SHY hurdle only changed 2006-2014 holdings."
     }
-  ]
+  ],
+  "generalization": {
+    "used_as_selection_window": false,
+    "new_ideas_accepted": [],
+    "disjoint_names": 443,
+    "long_history_names": 326,
+    "original_test_top5_share": 0.624,
+    "original_test_top": ["AVGO", "NVDA", "AMD", "LLY", "META"],
+    "long_history_test_selection_mean_annual": 0.0411,
+    "long_history_test_selection_t": 0.88,
+    "post_addition_test_selection_mean_annual": 0.0219,
+    "post_addition_test_selection_t": 0.53,
+    "placebo_seeds": 20,
+    "placebo_fraction_below_real": 1.0,
+    "claim": "No disjoint slice has a selection t-stat above 2. The original test profit is concentrated in five names. The champion is unchanged."
+  }
 }

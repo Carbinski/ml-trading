@@ -24,6 +24,8 @@ Active Sharpe is the Sharpe of daily strategy minus equal weight. Premium t is t
 
 On the locked test the premium over SHY clears that bar (t = 2.12). Selection versus equal weight does not (t = 1.29). Excess versus SPY, which was not the acceptance statistic, has a monthly t-stat of 1.77 and an annualized mean of about 0.107. Those are positive point estimates on one five-year window, not a confirmed selection edge.
 
+The test profit is concentrated. AVGO, NVDA, AMD, LLY, and META are 62% of summed holding-weight times return. A later check on 443 current S&P names outside this list, written up in `docs/backtest/generalization.md`, does not confirm the selection gap. After blanking prices from before each name joined the index, test selection is +2.2% a year with a monthly t-stat of 0.53.
+
 Train selection was negative: the same rule lost to equal weight in 2006-2014, including a -48% drawdown. Validation CAGR beat equal weight (0.241 vs 0.208) while validation Sharpe did not (1.039 vs 1.127). The locked-test path was lumpy: about flat in 2022 (-0.8% vs SPY -18.2%), then 2023 +33.0%, 2024 +44.6%, 2025 +16.5% (behind equal weight's +20.3%), and 2026 through Dec 1 +19.7% after a mid-year spike and giveback. Growth of $1 ended near 2.66, versus 1.83 for equal weight and 1.66 for SPY. Max drawdown on the test matched SPY, near -24%.
 
 Test turnover was 5.46 (sum of absolute weight changes, annualized). Cost drag was 0.27 percentage points of CAGR. At 0, 10, and 20 bps of stock cost the test CAGR was 0.225, 0.218, and 0.211. The point estimate is not a cost artifact at retail-sized spreads. It is sensitive to which names stayed listed.
@@ -43,8 +45,10 @@ Six single-change trials, two rounds, validation only. A change had to lift vali
 
 The stop rule fired after two empty rounds, with two exploit families and four explore families tried. The champion stayed the pre-registered rule, so this test read is not the maximum of seven backtests. Rejected trials were not scored on the locked test.
 
+A later round, judged on the same validation rule and not used to reopen the search, tried sector-neutral ranks, a 200-session SPY filter, inverse-volatility weights, and a near-high signal. All four were rejected. The SPY filter raised train Sharpe from 0.59 to 1.12 and then lost validation (Sharpe 0.97, active Sharpe -0.15, one validation year won). Details and the disjoint-universe scores are in `docs/backtest/generalization.md`.
+
 A shock to prices on and after 2018-01-01 left every strategy's earlier target weights unchanged.
 
 ## Paper trading spec
 
-Freeze `xsmom-12-1-top20`: same 59 names, 12-1 skip, top 20% equal weight, monthly, long-only, residual in SHY, one-session lag, no leverage. Do not refit on the 2022-2026 path and do not promote a rejected trial after seeing it. The next run is a new sample. This backtest does not justify sizing it as a confirmed selection edge. Budget for a drawdown at least as large as the train window (-48%) even though the locked test drawdown was -24%.
+Freeze `xsmom-12-1-top20`: same 59 names, 12-1 skip, top 20% equal weight, monthly, long-only, residual in SHY, one-session lag, no leverage. Do not refit on the 2022-2026 path and do not promote a rejected trial after seeing it. The next run is a new sample. This backtest does not justify sizing it as a confirmed selection edge, and the disjoint-universe check did not supply that confirmation. Budget for a drawdown at least as large as the train window (-48%) even though the locked test drawdown was -24%.

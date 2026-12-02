@@ -30,7 +30,7 @@ from src.backtest.holdout import (
 from src.backtest.ideas import REGISTRY, load_ideas
 from src.backtest.market import Market
 from src.backtest.metrics import WindowMetrics, summarize_window
-from src.backtest.run import _cash_return, _spy_return, resolve_windows
+from src.backtest.run import _cash_return, _spy_return, resolve_windows, write_plot
 from src.backtest.signals import investable_mask, month_end_dates
 from src.backtest.strategies import CrossSectionalMomentum, EqualWeightMonthly
 
@@ -216,12 +216,18 @@ def _evaluate_market(market: Market, label: str, strategy) -> dict:
     _print_windows(f"{label} / {strategy.name} / n={market.prices.shape[1]}", scored)
     windows = resolve_windows(market.prices.index)
     start, end = windows["test"]
+    contributors = _contributors(result, market.prices, start, end)
+    top = ", ".join(
+        f"{row['symbol']} {row['pnl']:.3f}" for row in contributors["top"][:5]
+    )
+    print(
+        f"  test top pnl: {top} | top5 share {contributors['top5_share_of_total_pnl']:.2f}"
+    )
     return {
         "n_names": int(market.prices.shape[1]),
         "metrics": {name: _pack(metrics) for name, metrics in scored.items()},
-        "test_contributors": _contributors(result, market.prices, start, end),
+        "test_contributors": contributors,
         "result": result,
-        "windows": windows,
     }
 
 
@@ -291,6 +297,36 @@ def evaluate_holdout(confirmation: str | None) -> dict:
                 continue
             confirmation_report[key].pop("result", None)
 
+    def _plot(market: Market, result, title: str, filename: str) -> None:
+        bench = run_backtest(market, EqualWeightMonthly())
+        spy = _spy_return(market)
+        start, end = resolve_windows(market.prices.index)["test"]
+        series = {
+            "12-1": result.net.loc[start:],
+            "equal weight": bench.net.loc[start:],
+            "SPY": spy.loc[start:],
+        }
+        if end is not None:
+            series = {name: values.loc[:end] for name, values in series.items()}
+        write_plot(
+            series,
+            Path(__file__).resolve().parents[2] / "results" / "backtest" / filename,
+            title,
+        )
+
+    _plot(
+        long_market,
+        long_eval["result"],
+        "Disjoint long-history names, locked test, frozen 12-1",
+        "generalization-long-history.png",
+    )
+    _plot(
+        post,
+        post_eval["result"],
+        "Disjoint names after index addition, locked test, frozen 12-1",
+        "generalization-post-addition.png",
+    )
+
     # Original universe concentration on the already opened test window.
     original = load_market()
     original_eval = _evaluate_market(original, "original universe", frozen)
@@ -317,7 +353,17 @@ def main() -> None:
     holdout = evaluate_holdout(ideas["confirmation_candidate"])
     payload = {"ideas_on_original_validation": ideas, "holdout": holdout}
     dest = Path(__file__).resolve().parents[2] / "results" / "backtest" / "generalization.json"
-    dest.write_text(json.dumps(payload, indent=2))
+
+    def _default(obj):
+        if isinstance(obj, (np.floating, float)):
+            return float(obj)
+        if isinstance(obj, (np.integer, int)):
+            return int(obj)
+        if isinstance(obj, pd.Timestamp):
+            return obj.strftime("%Y-%m-%d")
+        raise TypeError(f"{type(obj).__name__} is not JSON serializable")
+
+    dest.write_text(json.dumps(payload, indent=2, default=_default))
     print(f"wrote {dest}")
 
 

@@ -52,6 +52,7 @@ Research backtest of a long-only 12-1 momentum book. No broker and no orders. De
 python src/backtest/run.py download
 python src/backtest/run.py backtest
 python src/backtest/run.py backtest --final   # locked test, one confirmation read
+python src/backtest/generalize.py         # disjoint S&P check; does not retune
 ```
 
 ## Loader, cleaning, time split
