@@ -123,6 +123,14 @@ python src/backtest/run.py backtest --final
 
 `BACKTEST_CACHE` overrides the cache directory. `--final` is the locked-test read. Search rounds do not pass it.
 
+## Generalization round
+
+The 59-name result is one survivor list. A later check, fixed before looking at the new names' returns:
+
+- Pull the current Wikipedia S&P 500 table and drop the original 59 names, plus the other share class where one is already in that list (GOOG next to GOOGL).
+- Score the frozen 12-1 rule on that book. Also score a post-addition version that blanks prices from before the Wikipedia join date, a hash split of the long-history names, a split by train-window total return, and 20 random-quintile placebos.
+- New ideas (sector-neutral ranks, a 200-session SPY filter, inverse-vol weights, nearness to the 12-month high) are accepted or rejected on the original train and validation windows only. The disjoint book confirms at most one accepted idea, once.
+
 ## Out of scope here
 
 Paper trading, shorting, leverage above 1, intraday execution, and refitting after the locked test is opened.

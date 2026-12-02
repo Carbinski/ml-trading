@@ -52,6 +52,10 @@ def test_idea_modules_register():
         "reversal-1m-bottom20",
         "low-vol-63-bottom20",
         "xsmom-absolute-filter",
+        "sector-neutral-12-1",
+        "xsmom-spy-trend",
+        "xsmom-inv-vol",
+        "near-high-12-1-top20",
     } <= set(REGISTRY)
 
 

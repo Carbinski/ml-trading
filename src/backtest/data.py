@@ -8,6 +8,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
 import pandas as pd
 
@@ -101,8 +102,8 @@ def download(start: str = "2004-01-01", end: str | None = None, refresh: bool = 
     return manifest
 
 
-def _read_series(symbol: str) -> pd.Series:
-    path = cache_dir() / f"{symbol}.csv"
+def _read_series(symbol: str, folder: Path | None = None) -> pd.Series:
+    path = (folder or cache_dir()) / f"{symbol}.csv"
     frame = pd.read_csv(path, parse_dates=["Date"])
     frame = frame.dropna(subset=["Adj Close"])
     frame = frame[frame["Adj Close"] > 0]

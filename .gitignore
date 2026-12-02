@@ -20,5 +20,7 @@ data/clean-yfinance/**
 # Adjusted-close cache for the stock backtest
 data/backtest-cache/**
 !data/backtest-cache/.gitkeep
+data/backtest-holdout/**
+!data/backtest-holdout/.gitkeep
 
 .DS_Store
