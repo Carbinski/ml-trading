@@ -1,9 +1,9 @@
 {
   "champion": "xsmom-12-1-top20",
   "champion_family": "xsmom",
-  "empty_rounds": 0,
-  "explore_families_tried": [],
-  "exploit_families_tried": [],
+  "empty_rounds": 1,
+  "explore_families_tried": ["residual_momentum"],
+  "exploit_families_tried": ["vol_target", "ensemble_horizon"],
   "stop": false,
   "trials": [
     {
@@ -13,6 +13,38 @@
       "role": "reference",
       "accepted": false,
       "note": "Starting champion. Not counted as an improvement trial."
+    },
+    {
+      "round": 1,
+      "role": "exploit",
+      "name": "xsmom-vol-target-15",
+      "family": "vol_target",
+      "accepted": false,
+      "reasons": ["no lift (sharpe -0.097, active -0.696)", "year-win fraction 0.14"],
+      "validation": {"sharpe": 0.943, "active_sharpe": -0.379, "max_dd": -0.251, "cagr": 0.162},
+      "train": {"sharpe": 0.831, "active_sharpe": -0.208}
+    },
+    {
+      "round": 1,
+      "role": "exploit",
+      "name": "xsmom-ensemble-6-9-12",
+      "family": "ensemble_horizon",
+      "accepted": false,
+      "reasons": ["drawdown -0.341 vs -0.298"],
+      "validation": {"sharpe": 1.060, "active_sharpe": 0.393, "max_dd": -0.341, "cagr": 0.251},
+      "train": {"sharpe": 0.556, "active_sharpe": -0.344},
+      "note": "Active Sharpe rose 0.077, short of the drawdown constraint."
+    },
+    {
+      "round": 1,
+      "role": "explore",
+      "name": "residual-mom-12-1-top20",
+      "family": "residual_momentum",
+      "accepted": false,
+      "reasons": ["no lift (sharpe +0.007, active -0.015)"],
+      "validation": {"sharpe": 1.047, "active_sharpe": 0.301, "max_dd": -0.293, "cagr": 0.239},
+      "train": {"sharpe": 0.743, "active_sharpe": 0.326},
+      "note": "Train selection flipped from negative to positive. Validation did not improve."
     }
   ]
 }
