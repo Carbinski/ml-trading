@@ -163,6 +163,7 @@ Fixed before any Tokyo return is scored. The US champion is not changed by this 
 - Second book: members whose first valid price is on or before 2005-01-01.
 - Twenty random quintiles on that long-history book, same construction as the US check.
 - No retune, and no new idea is accepted from Tokyo.
+- Data repair, applied after the first pass and before the numbers in `docs/backtest/tse.md`: a series whose adjusted close more than triples in one session is dropped. A continuous Nikkei auction cannot print that. The first pass kept those joins and is not the reported result. Names are not dropped for winning or losing.
 
 ## Out of scope here
 

@@ -18,7 +18,7 @@ This is not a sizing recommendation and it is not a forecast. Sixteen later vari
 | --- | --- | --- |
 | The book beats cash over a multi-year window | Locked-test premium t = 2.12. Beta to SPY on that window is 1.05. Train premium t was 1.62. Validation premium t was 3.36, in a bull market. | Modest, and it is mostly "this book was long stocks." |
 | The ranking beats holding the same names in equal weight | Train selection -2.7%/year (t = -0.85). Validation +3.8%/year (t = 0.99). Locked test +9.0%/year (t = 1.29). Validation Sharpe for equal weight was higher (1.13 vs 1.04). | Low. The sign flipped across windows, and no window clears t = 2. |
-| The same ranking works on other large caps | On 326 names with a price by 2005, locked-test selection is +4.1%/year (t = 0.88). After blanking prices from before index addition, +2.2%/year (t = 0.53). The full-history version that still includes the pre-index path is +7.1%/year (t = 1.39). | Low. The flattering number shrinks when the pre-index run-up is removed. |
+| The same ranking works on other large caps | On 326 names with a price by 2005, locked-test selection is +4.1%/year (t = 0.88). After blanking prices from before index addition, +2.2%/year (t = 0.53). The full-history version that still includes the pre-index path is +7.1%/year (t = 1.39). On 222 current Nikkei names the locked-test selection t-stat is 0.01. | Low. The flattering US number shrinks when the pre-index run-up is removed, and the Tokyo book does not repeat the gap. |
 
 Excess versus SPY on the original locked test has a monthly t-stat of 1.77 and an annualized alpha of about 0.10, with beta 1.05. Same standard, same conclusion: a positive point estimate on one window.
 
@@ -35,6 +35,10 @@ Costs are not the story. Drag at 5 bp was 0.27 percentage points of locked-test 
 The test was not used to pick the rule. The champion is the pre-registered baseline. Rejected trials were not scored on the locked test. A shock to prices on and after 2018-01-01 left earlier target weights unchanged.
 
 The disjoint check was a real attempt to see luck. The rank beat 20 random quintiles on the long-history names in 2022-2026 (real selection +4.1%/year, random median -0.4%, best random +2.8%). The monthly t-stat on that same gap is 0.88. Beating those 20 draws is not the confirmation bar, and both earlier windows on those names lost to equal weight.
+
+## Tokyo
+
+The same frozen rule on 222 current Nikkei names, in yen, does not raise the selection claim. Locked-test selection versus equal weight is +0.3% a year (t = 0.01). Equal weight had the higher CAGR (0.219 vs 0.199), the higher Sharpe (1.12 vs 0.80), and the shallower drawdown (-23% vs -39%). The premium versus a zero yen return clears t = 2, and equal weight clears it by more. Three adjusted series that more than tripled in one day were dropped before this read. The detail is in `docs/backtest/tse.md`. The US champion is unchanged.
 
 ## What would raise confidence
 

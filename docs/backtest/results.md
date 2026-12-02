@@ -62,6 +62,10 @@ The 6-1 trial is the closest result in the whole search. Its validation CAGR was
 
 A shock to prices on and after 2018-01-01 left every strategy's earlier target weights unchanged.
 
+## Tokyo
+
+The frozen rule was scored once on current Nikkei 225 names, in yen, and was not used to change the champion. Write-up: `docs/backtest/tse.md`. After dropping three adjusted series that more than triple in one day, locked-test selection versus equal weight is +0.3% a year (t = 0.01). Equal weight had the higher CAGR (0.219 vs 0.199), the higher Sharpe (1.12 vs 0.80), and the shallower drawdown (-23% vs -39%).
+
 ## Paper trading spec
 
 Freeze `xsmom-12-1-top20`: same 59 names, 12-1 skip, top 20% equal weight, monthly, long-only, residual in SHY, one-session lag, no leverage. Do not refit on the 2022-2026 path and do not promote a rejected trial after seeing it. The next run is a new sample. This backtest does not justify sizing it as a confirmed selection edge, and the disjoint-universe check did not supply that confirmation. Budget for a drawdown at least as large as the train window (-48%) even though the locked test drawdown was -24%.

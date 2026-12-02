@@ -1,4 +1,6 @@
-from src.backtest.tse import parse_nikkei_html
+import pandas as pd
+
+from src.backtest.tse import drop_broken_series, parse_nikkei_html
 
 HTML = """
 <h2 id="Components">Components</h2>
@@ -40,3 +42,17 @@ def test_parser_dedupes_and_stops_before_statistics():
     assert codes.count("7203") == 1
     assert rows[0]["sector"] == "Automotive"
     assert rows[1]["sector"] == "Retail"
+
+
+def test_a_one_day_triple_is_dropped_and_a_double_is_kept():
+    index = pd.bdate_range("2012-01-01", periods=6)
+    prices = pd.DataFrame(
+        {
+            "KEEP.T": [10.0, 11.0, 12.0, 24.0, 23.0, 22.0],
+            "JUMP.T": [10.0, 10.0, 10.0, 40.0, 41.0, 39.0],
+        },
+        index=index,
+    )
+    kept, broken = drop_broken_series(prices, max_jump=2.0)
+    assert broken == ["JUMP.T"]
+    assert list(kept.columns) == ["KEEP.T"]

@@ -2,8 +2,10 @@
 
 The US champion is not changed here. Membership is the current Nikkei 225
 list from the English Wikipedia components section. Yahoo symbols are the
-four-digit codes plus ``.T``. Names that fail to download are counted and
-dropped. They are not dropped because of their returns.
+JPX code plus ``.T``. Names that fail to download are counted and dropped.
+They are not dropped because of their returns. A series whose adjusted close
+more than triples in one session is dropped: that print is a broken corporate
+action join, not a tradable return.
 
 The calendar is the Nikkei 225 price index, which does not include dividends.
 Equal weight of the same names is the selection benchmark. Cash is a constant
@@ -16,6 +18,7 @@ history covers the preferred dates, those dates match the US study.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 import urllib.request
@@ -120,7 +123,21 @@ def download_tse(refresh: bool = False) -> dict:
     return manifest
 
 
-def load_tse() -> tuple[Market, list[dict[str, str]]]:
+def drop_broken_series(prices: pd.DataFrame, max_jump: float = 2.0) -> tuple[pd.DataFrame, list[str]]:
+    """Drop a series whose adjusted close more than triples in one session.
+
+    A Nikkei name cannot print that move inside the daily price limit. The
+    cases in this cache are a relisting stitched onto a wiped-out quote and
+    missed split adjustments. The jump is not a return the book could have
+    earned.
+    """
+    lagged = prices.shift(1)
+    returns = prices / lagged - 1.0
+    broken = [column for column in prices.columns if bool((returns[column] > max_jump).fillna(False).any())]
+    return prices.drop(columns=broken), broken
+
+
+def load_tse() -> tuple[Market, list[dict[str, str]], list[str]]:
     folder = tse_cache_dir()
     manifest = json.loads((folder / "manifest.json").read_text())
     errors = set(manifest.get("errors", {}))
@@ -140,6 +157,7 @@ def load_tse() -> tuple[Market, list[dict[str, str]]]:
     if len(columns) < MIN_NAMES:
         raise RuntimeError(f"only {len(columns)} Tokyo names loaded, need {MIN_NAMES}")
     prices = pd.concat(columns, axis=1).sort_index()
+    prices, broken = drop_broken_series(prices)
     prices = prices.ffill(limit=5)
     benchmark = _read_series(BENCHMARK_NAME, folder)
     calendar = benchmark.dropna().index
@@ -149,7 +167,12 @@ def load_tse() -> tuple[Market, list[dict[str, str]]]:
     cash = pd.Series(100.0, index=calendar, name="ZERO")
     benchmark = benchmark.reindex(calendar)
     market = Market(prices=prices, spy=benchmark, cash=cash, sectors=sectors)
-    return market, kept
+    return market, kept, broken
+
+
+def _equal_weight(market: Market) -> dict:
+    _, scored = _score(market, EqualWeightMonthly(), include_test=True)
+    return {name: _pack(metrics) for name, metrics in scored.items()}
 
 
 def _evaluate(market: Market, label: str) -> dict:
@@ -184,13 +207,15 @@ def _plot(market: Market, result, filename: str) -> None:
     write_plot(
         series,
         REPO_ROOT / "results" / "backtest" / filename,
-        "Nikkei 225 names, frozen 12-1, yen returns",
+        "Nikkei names listed by 2005, frozen 12-1, yen returns",
+        ylabel="Growth of 1 yen",
     )
 
 
 def main() -> None:
     download_tse()
-    market, kept = load_tse()
+    market, kept, broken = load_tse()
+    print("dropped broken adjusted series:", ", ".join(broken) if broken else "none")
     manifest = json.loads((tse_cache_dir() / "manifest.json").read_text())
     windows = resolve_windows(market.prices.index)
     print("windows")
@@ -236,7 +261,8 @@ def main() -> None:
         "used_to_change_us_champion": False,
         "n_wiki": len(manifest["names"]),
         "n_failed": len(manifest.get("errors", {})),
-        "n_loaded": len(kept),
+        "n_loaded": int(market.prices.shape[1]),
+        "dropped_broken_series": broken,
         "last_session": market.prices.index.max().strftime("%Y-%m-%d"),
         "windows": {
             name: [start.strftime("%Y-%m-%d"), None if end is None else end.strftime("%Y-%m-%d")]
@@ -244,20 +270,36 @@ def main() -> None:
         },
         "full": public(full),
         "long_history": public(long_eval),
+        "equal_weight": {
+            "full": _equal_weight(market),
+            "long_history": _equal_weight(long_market),
+        },
         "placebo": placebo,
     }
     dest = REPO_ROOT / "results" / "backtest" / "tse.json"
 
     def _default(obj):
         if isinstance(obj, (np.floating, float)):
-            return float(obj)
+            value = float(obj)
+            if math.isnan(value):
+                return None
+            return value
         if isinstance(obj, (np.integer, int)):
             return int(obj)
         if isinstance(obj, pd.Timestamp):
             return obj.strftime("%Y-%m-%d")
         raise TypeError(f"{type(obj).__name__} is not JSON serializable")
 
-    dest.write_text(json.dumps(payload, indent=2, default=_default))
+    def _clean(obj):
+        if isinstance(obj, dict):
+            return {key: _clean(value) for key, value in obj.items()}
+        if isinstance(obj, list):
+            return [_clean(value) for value in obj]
+        if isinstance(obj, float) and math.isnan(obj):
+            return None
+        return obj
+
+    dest.write_text(json.dumps(_clean(payload), indent=2, default=_default))
     print(f"wrote {dest}")
 
 

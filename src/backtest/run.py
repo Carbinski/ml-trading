@@ -144,6 +144,7 @@ def write_plot(
     series: dict[str, pd.Series],
     path: Path,
     title: str,
+    ylabel: str = "Growth of $1",
 ) -> None:
     import matplotlib
 
@@ -155,7 +156,7 @@ def write_plot(
         equity = (1.0 + values.fillna(0.0)).cumprod()
         ax.plot(equity.index, equity.values, label=name, linewidth=1.4)
     ax.set_title(title)
-    ax.set_ylabel("Growth of $1")
+    ax.set_ylabel(ylabel)
     ax.set_xlabel("Date")
     ax.legend()
     ax.grid(True, alpha=0.3)
