@@ -11,6 +11,20 @@
   "exploit_families_tried": ["vol_target", "ensemble_horizon"],
   "stop": true,
   "stop_reason": "Two rounds accepted nothing after 2 exploit families and 4 explore families. The pre-registered stop rule fired before the locked test was opened.",
+  "locked_test": {
+    "opened_after_stop": true,
+    "champion": "xsmom-12-1-top20",
+    "end_session": "2026-12-01",
+    "cagr": 0.2213,
+    "sharpe": 1.000,
+    "active_sharpe": 0.595,
+    "max_dd": -0.244,
+    "selection_mean_annual": 0.0899,
+    "selection_t_monthly": 1.29,
+    "premium_t_monthly": 2.12,
+    "excess_vs_spy_t_monthly": 1.77,
+    "claim": "Premium over SHY clears the pre-registered monthly t-stat bar of 2 on this window. Selection versus equal weight does not. Excess versus SPY does not."
+  },
   "trials": [
     {
       "id": "baseline",

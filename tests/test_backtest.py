@@ -41,6 +41,20 @@ def _metrics(**overrides) -> WindowMetrics:
     return WindowMetrics(**base)
 
 
+def test_idea_modules_register():
+    from src.backtest.ideas import REGISTRY, load_ideas
+
+    load_ideas()
+    assert {
+        "xsmom-vol-target-15",
+        "xsmom-ensemble-6-9-12",
+        "residual-mom-12-1-top20",
+        "reversal-1m-bottom20",
+        "low-vol-63-bottom20",
+        "xsmom-absolute-filter",
+    } <= set(REGISTRY)
+
+
 def test_sectors_cover_universe():
     assert len(UNIVERSE) >= 40
     assert len(set(UNIVERSE)) == len(UNIVERSE)
