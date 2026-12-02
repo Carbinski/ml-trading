@@ -56,6 +56,12 @@ def test_idea_modules_register():
         "xsmom-spy-trend",
         "xsmom-inv-vol",
         "near-high-12-1-top20",
+        "xsmom-dispersion-timing",
+        "ltr-36-skip12-bottom20",
+        "max-21-bottom20",
+        "seasonal-month-12-24-36",
+        "xsmom-6-1-top20",
+        "xsmom-skip-january",
     } <= set(REGISTRY)
 
 

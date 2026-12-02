@@ -131,6 +131,26 @@ The 59-name result is one survivor list. A later check, fixed before looking at 
 - Score the frozen 12-1 rule on that book. Also score a post-addition version that blanks prices from before the Wikipedia join date, a hash split of the long-history names, a split by train-window total return, and 20 random-quintile placebos.
 - New ideas (sector-neutral ranks, a 200-session SPY filter, inverse-vol weights, nearness to the 12-month high) are accepted or rejected on the original train and validation windows only. The disjoint book confirms at most one accepted idea, once.
 
+## Continuation after the stop
+
+The pre-registered stop already fired, and the disjoint-universe check did not confirm selection. This continuation exists because the search was asked to keep going. It does not move the windows, the costs, or the acceptance thresholds.
+
+Rejected families stay rejected: `vol_target`, `ensemble_horizon`, `residual_momentum`, `reversal`, `low_vol`, `absolute_momentum`, `sector_neutral`, `spy_trend`, `inv_vol`, `near_high`.
+
+Round A, fixed before any of these returns are scored:
+
+1. `dispersion_timing`. Same 12-1 book, held only when today's cross-sectional standard deviation of eligible 12-1 signals is strictly above the median of the previous 36 month-end dispersions. Need 24 prior dispersions and at least 8 eligible names. Otherwise that month is cash.
+2. `long_term_reversal`. Bottom quintile of the return from 48 months ago to 12 months ago (1008 sessions, skip 252). That is a 36-month formation that excludes the last year.
+3. `max_effect`. Bottom quintile of each name's maximum daily return over the last 21 sessions.
+
+Round B runs only if round A accepts nothing. Also fixed now, so round A results do not choose these designs:
+
+1. `seasonal`. Top quintile of the average same-calendar-month return at lags of 12, 24, and 36 months. A name needs all three lags.
+2. `xsmom_lookback`. Scalar refinement of the champion. Center is 6-1 (126 sessions, skip 21), with the investable mask still at 252 sessions. It must pass `decide()` and the plateau check. Neighbors are 3-1 (63, skip 21) and 9-1 (189, skip 21). Neighbors are scored only if the center passes `decide()`, and they cannot become the champion on their own. If both Sharpe and active Sharpe clear the lift, the plateau objective is active Sharpe.
+3. `skip_january`. Champion weights, except the December month-end decision is cash, so the lagged book is out of winners through January.
+
+Stop this continuation when both rounds accept nothing, or when one idea is accepted. If several ideas pass, keep the one with the highest validation active Sharpe. That one idea is confirmed once on the disjoint long-history book and the post-addition book. Those numbers do not change parameters and do not start another round.
+
 ## Out of scope here
 
 Paper trading, shorting, leverage above 1, intraday execution, and refitting after the locked test is opened.
