@@ -319,11 +319,28 @@ class PointInTimeMomentum:
     name = "xsmom-12-1-top20"
     family = "xsmom"
 
-    def __init__(self, lookback: int = LOOKBACK, skip: int = SKIP, top_frac: float = TOP_FRAC) -> None:
+    def __init__(
+        self,
+        lookback: int = LOOKBACK,
+        skip: int = SKIP,
+        top_frac: float = TOP_FRAC,
+        history: int | None = None,
+        name: str | None = None,
+    ) -> None:
         self.lookback = lookback
         self.skip = skip
         self.top_frac = top_frac
-        self.params = {"lookback": lookback, "skip": skip, "top_frac": top_frac, "universe": "pit-sp500"}
+        # None keeps the original 12-1 behavior: the history screen matches the signal.
+        # 6-1 uses a 252-session screen so the shorter signal does not relax who is allowed in.
+        self.history = lookback if history is None else history
+        self.name = name or "xsmom-12-1-top20"
+        self.params = {
+            "lookback": lookback,
+            "skip": skip,
+            "top_frac": top_frac,
+            "history": self.history,
+            "universe": "pit-sp500",
+        }
 
     def target_weights(self, market: Market) -> pd.DataFrame:
         if market.members is None:
@@ -332,9 +349,48 @@ class PointInTimeMomentum:
         signal = trailing_return(prices, self.lookback, self.skip)
         segments = segment_ids(prices)
         same = segments.notna() & segments.shift(self.lookback).notna() & segments.eq(segments.shift(self.lookback))
-        history = investable_mask(prices, lookback=self.lookback)
+        history = investable_mask(prices, lookback=self.history)
         eligible = history & signal.notna() & same & market.members
         return top_fraction_weights(signal, self.top_frac, eligible)
+
+
+class PointInTimeEnsemble:
+    """Top quintile of the average 6-1, 9-1, and 12-1 rank, members only.
+
+    Ranks are computed inside the eligible member set. A non-member does not
+    move a member's percentile.
+    """
+
+    name = "xsmom-ensemble-6-9-12"
+    family = "ensemble_horizon"
+
+    def __init__(self) -> None:
+        self.lookbacks = (126, 189, 252)
+        self.skip = 21
+        self.top_frac = TOP_FRAC
+        self.history = 252
+        self.params = {
+            "lookbacks": "126,189,252",
+            "skip": self.skip,
+            "top_frac": self.top_frac,
+            "history": self.history,
+            "universe": "pit-sp500",
+        }
+
+    def target_weights(self, market: Market) -> pd.DataFrame:
+        if market.members is None:
+            raise ValueError("point-in-time ensemble needs market.members")
+        prices = market.prices
+        segments = segment_ids(prices)
+        same = segments.notna() & segments.shift(252).notna() & segments.eq(segments.shift(252))
+        history = investable_mask(prices, lookback=self.history) & market.members & same
+        ranks = []
+        for lookback in self.lookbacks:
+            signal = trailing_return(prices, lookback, self.skip).where(history)
+            ranks.append(signal.rank(axis=1, pct=True))
+        averaged = (ranks[0] + ranks[1] + ranks[2]) / 3.0
+        finite = pd.DataFrame(np.isfinite(averaged.to_numpy()), index=averaged.index, columns=averaged.columns)
+        return top_fraction_weights(averaged, self.top_frac, history & finite)
 
 
 class PointInTimeEqualWeight:
@@ -399,6 +455,73 @@ def _window_excess(net: pd.Series, spy: pd.Series, start: pd.Timestamp, end: pd.
         "excess_mean_annual": float(gap.mean() * TRADING_DAYS) if len(gap) else float("nan"),
         "excess_t_monthly": _tstat(_monthly(gap)),
     }
+
+
+def promising_patterns() -> list:
+    """The two trials that beat 12-1 on the original validation Sharpe and active Sharpe.
+
+    Chosen from that record before any point-in-time return was read. 6-1 was
+    the closest miss. The 6/9/12 blend was the only other one above the champion
+    on both of those validation numbers. Neither was accepted there.
+    """
+    return [
+        PointInTimeMomentum(),
+        PointInTimeMomentum(lookback=126, history=252, name="xsmom-6-1-top20"),
+        PointInTimeEnsemble(),
+    ]
+
+
+def run_patterns() -> None:
+    ensure_membership(refresh=False)
+    download_prices(refresh=False)
+    market, report = load_pit()
+    windows = resolve_windows(market.prices.index)
+    bench = run_backtest(market, PointInTimeEqualWeight())
+    spy = series_return(market.spy)
+    cash = series_return(market.cash)
+    print(
+        f"{'pattern':<24} {'window':<12} {'CAGR':>8} {'Sharpe':>8} {'maxDD':>8} "
+        f"{'vsSPY':>8} {'tSPY':>7} {'tSel':>7}"
+    )
+    payload_patterns = {}
+    plot_series = {}
+    plot_start = windows["test"][0]
+    for strategy in promising_patterns():
+        result = run_backtest(market, strategy)
+        scored = {
+            name: summarize_window(result, bench, spy, cash, *bounds) for name, bounds in windows.items()
+        }
+        excess = {name: _window_excess(result.net, spy, *bounds) for name, bounds in windows.items()}
+        for name, metrics in scored.items():
+            print(
+                f"{strategy.name:<24} {name:<12} {metrics.cagr:8.3f} {metrics.sharpe:8.3f} "
+                f"{metrics.max_dd:8.3f} {excess[name]['excess_mean_annual']:8.3f} "
+                f"{excess[name]['excess_t_monthly']:7.2f} {metrics.selection_t_monthly:7.2f}"
+            )
+        payload_patterns[strategy.name] = {
+            "params": strategy.params,
+            "metrics": {name: pack_window(metrics) for name, metrics in scored.items()},
+            "versus_spy": excess,
+        }
+        plot_series[strategy.name] = result.net.loc[plot_start:]
+    plot_series["SPY"] = spy.loc[plot_start:]
+    write_plot(
+        plot_series,
+        results_dir() / "pit-patterns-test.png",
+        "Point-in-time S&P 500, patterns that led on the original validation",
+    )
+    payload = {
+        "universe": "S&P 500 membership on each date",
+        "chosen_from": "original 59-name validation, before this point-in-time read",
+        "used_to_change_us_champion": False,
+        "confirmation_bar": "monthly t-stat of strategy minus SPY above 2",
+        "last_session": market.prices.index.max().strftime("%Y-%m-%d"),
+        "n_loaded": report["n_loaded"],
+        "coverage_median_price_fraction": report["coverage"]["median_price_fraction"],
+        "patterns": payload_patterns,
+    }
+    write_payload(results_dir() / "pit-patterns.json", payload)
+    print(f"wrote {results_dir() / 'pit-patterns.json'}")
 
 
 def main() -> None:
@@ -489,4 +612,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "patterns":
+        run_patterns()
+    else:
+        main()

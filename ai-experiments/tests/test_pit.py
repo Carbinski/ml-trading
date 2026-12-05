@@ -101,6 +101,22 @@ def test_a_triple_jump_breaks_the_series_and_non_members_get_no_weight():
     assert weights.loc[ends[-1], "BBB"] == 0.0
 
 
+def test_a_shorter_signal_keeps_the_252_day_history_screen():
+    dates = pd.bdate_range("2020-01-01", periods=40)
+    prices = pd.DataFrame({"AAA": 10.0, "BBB": 12.0}, index=dates)
+    members = pd.DataFrame({"AAA": True, "BBB": True}, index=dates)
+    market = Market(
+        prices=prices,
+        spy=pd.Series(100.0, index=dates),
+        cash=pd.Series(100.0, index=dates),
+        sectors={"AAA": "S&P 500", "BBB": "S&P 500"},
+        members=members,
+    )
+    weights = PointInTimeMomentum(lookback=5, skip=1, history=252, name="xsmom-6-1-top20").target_weights(market)
+    ends = list(month_end_dates(dates))
+    assert weights.loc[ends[-1]].fillna(0.0).sum() == 0.0
+
+
 def test_overlap_days_counts_only_member_sessions_with_a_price():
     index = pd.bdate_range("2020-01-01", periods=10)
     prices = pd.Series(1.0, index=index)

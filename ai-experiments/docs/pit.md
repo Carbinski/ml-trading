@@ -47,3 +47,24 @@ Test years for the 12-1 book: 2022 -8.2%, 2023 +13.5%, 2024 +22.7%, 2025 +10.1%,
 ![Point-in-time S&P 500, locked test](../results/pit-test.png)
 
 The original locked test, on today's 59 survivors, compounded at 0.221 against SPY at 0.109. That gap is not in this file. Here the same rule is close to buy-and-hold SPY, and the stock-picking gap versus equal weight is a positive point estimate on one window.
+
+## Why the first backtest used a fixed list
+
+The first book was 59 names with a complete Yahoo history, so the equal-weight comparison used the same names and the same prices. The write-up said that list is today's survivors. The later S&P check used today's constituents and still left out every company that had exited. A month-by-month member list also needs a price for names that later delisted. Yahoo does not keep most of those, which is why that file was not the first engine.
+
+Membership on the rebalance date is the more realistic rule for who could have been bought. It is the universe used for the pattern comparison below. The published 59-name record stays the record of that fixed list. The missing delistings, about 44% of the index in 2006 and about 8% in 2022, are still absent from both the strategy and the equal-weight book.
+
+## The two patterns that led on the original validation
+
+On the original 59 names, two trials beat 12-1 on validation Sharpe and on active Sharpe, and neither was accepted. 6-1 momentum reached validation Sharpe 1.173 and active Sharpe 0.579, then missed the drawdown band. The average of the 6-1, 9-1, and 12-1 ranks reached validation Sharpe 1.060 and active Sharpe 0.393, then missed the same band. Those two, plus 12-1, were scored here before any of these point-in-time returns were used to pick among them. The confirmation bar is the same one used against cash and against equal weight: a monthly t-stat above 2. Here it is applied to the strategy minus SPY.
+
+| Pattern | Train CAGR | Train t vs SPY | Validation CAGR | Validation t vs SPY | Test CAGR | Test t vs SPY | Test max DD |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 12-1 | 0.081 | 0.19 | 0.134 | -0.41 | 0.112 | 0.24 | -0.218 |
+| 6-1 | 0.084 | 0.31 | 0.153 | 0.33 | 0.079 | -0.61 | -0.218 |
+| 6/9/12 blend | 0.077 | -0.02 | 0.144 | 0.02 | 0.096 | -0.20 | -0.213 |
+| SPY | 0.079 |  | 0.148 |  | 0.105 |  | -0.245 |
+
+SPY's test CAGR is 0.105 in every row. No pattern clears a t-stat of 2 against SPY in any window. 6-1, the best of the original validation, compounded at 0.079 on this locked test against SPY at 0.105, with a validation drawdown of -0.415. The blend landed between 6-1 and 12-1, and still trailed SPY on the locked test. This read does not change the US champion.
+
+![Point-in-time patterns, locked test](../results/pit-patterns-test.png)

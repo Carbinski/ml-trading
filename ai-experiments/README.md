@@ -79,6 +79,7 @@ python ai-experiments/backtest/generalize.py
 python ai-experiments/backtest/continue_search.py
 python ai-experiments/backtest/tse.py
 python ai-experiments/backtest/pit.py
+python ai-experiments/backtest/pit.py patterns
 pytest ai-experiments/tests
 ```
 
