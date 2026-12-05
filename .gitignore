@@ -24,5 +24,7 @@ ai-experiments/data/backtest-holdout/**
 !ai-experiments/data/backtest-holdout/.gitkeep
 ai-experiments/data/backtest-tse/**
 !ai-experiments/data/backtest-tse/.gitkeep
+ai-experiments/data/backtest-pit/**
+!ai-experiments/data/backtest-pit/membership.csv
 
 .DS_Store
