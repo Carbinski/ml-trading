@@ -1,0 +1,137 @@
+{
+  "champion": "xsmom-12-1-top20",
+  "champion_family": "xsmom",
+  "empty_rounds": 2,
+  "explore_families_tried": [
+    "residual_momentum",
+    "reversal",
+    "low_vol",
+    "absolute_momentum"
+  ],
+  "exploit_families_tried": ["vol_target", "ensemble_horizon"],
+  "stop": true,
+  "stop_reason": "Two rounds accepted nothing after 2 exploit families and 4 explore families. The pre-registered stop rule fired before the locked test was opened.",
+  "locked_test": {
+    "opened_after_stop": true,
+    "champion": "xsmom-12-1-top20",
+    "end_session": "2026-12-01",
+    "cagr": 0.2213,
+    "sharpe": 1.000,
+    "active_sharpe": 0.595,
+    "max_dd": -0.244,
+    "selection_mean_annual": 0.0899,
+    "selection_t_monthly": 1.29,
+    "premium_t_monthly": 2.12,
+    "excess_vs_spy_t_monthly": 1.77,
+    "claim": "Premium over SHY clears the pre-registered monthly t-stat bar of 2 on this window. Selection versus equal weight does not. Excess versus SPY does not."
+  },
+  "trials": [
+    {
+      "id": "baseline",
+      "name": "xsmom-12-1-top20",
+      "family": "xsmom",
+      "role": "reference",
+      "accepted": false,
+      "note": "Starting champion. Not counted as an improvement trial."
+    },
+    {
+      "round": 1,
+      "role": "exploit",
+      "name": "xsmom-vol-target-15",
+      "family": "vol_target",
+      "accepted": false,
+      "reasons": ["no lift (sharpe -0.097, active -0.696)", "year-win fraction 0.14"],
+      "validation": {"sharpe": 0.943, "active_sharpe": -0.379, "max_dd": -0.251, "cagr": 0.162},
+      "train": {"sharpe": 0.831, "active_sharpe": -0.208}
+    },
+    {
+      "round": 1,
+      "role": "exploit",
+      "name": "xsmom-ensemble-6-9-12",
+      "family": "ensemble_horizon",
+      "accepted": false,
+      "reasons": ["drawdown -0.341 vs -0.298"],
+      "validation": {"sharpe": 1.060, "active_sharpe": 0.393, "max_dd": -0.341, "cagr": 0.251},
+      "train": {"sharpe": 0.556, "active_sharpe": -0.344},
+      "note": "Active Sharpe rose 0.077. Drawdown was 4.3 points worse, so the constraint rejected it."
+    },
+    {
+      "round": 1,
+      "role": "explore",
+      "name": "residual-mom-12-1-top20",
+      "family": "residual_momentum",
+      "accepted": false,
+      "reasons": ["no lift (sharpe +0.007, active -0.015)"],
+      "validation": {"sharpe": 1.047, "active_sharpe": 0.301, "max_dd": -0.293, "cagr": 0.239},
+      "train": {"sharpe": 0.743, "active_sharpe": 0.326},
+      "note": "Train selection flipped from negative to positive. Validation did not improve."
+    },
+    {
+      "round": 2,
+      "role": "explore",
+      "name": "reversal-1m-bottom20",
+      "family": "reversal",
+      "accepted": false,
+      "reasons": [
+        "no lift (sharpe -0.094, active -0.202)",
+        "year-win fraction 0.43",
+        "drawdown -0.415 vs -0.298",
+        "turnover 18.97 vs 5.95",
+        "train Sharpe 0.457 vs 0.592"
+      ],
+      "validation": {"sharpe": 0.946, "active_sharpe": 0.114, "max_dd": -0.415, "cagr": 0.210},
+      "train": {"sharpe": 0.457, "active_sharpe": -0.155}
+    },
+    {
+      "round": 2,
+      "role": "explore",
+      "name": "low-vol-63-bottom20",
+      "family": "low_vol",
+      "accepted": false,
+      "reasons": ["no lift (sharpe -0.045, active -0.957)", "year-win fraction 0.29"],
+      "validation": {"sharpe": 0.994, "active_sharpe": -0.640, "max_dd": -0.280, "cagr": 0.147},
+      "train": {"sharpe": 0.846, "active_sharpe": -0.334}
+    },
+    {
+      "round": 2,
+      "role": "explore",
+      "name": "xsmom-absolute-filter",
+      "family": "absolute_momentum",
+      "accepted": false,
+      "reasons": ["no lift (sharpe +0.000, active +0.000)", "year-win fraction 0.00"],
+      "validation": {"sharpe": 1.039, "active_sharpe": 0.316, "max_dd": -0.298, "cagr": 0.241},
+      "train": {"sharpe": 0.625, "active_sharpe": -0.213},
+      "note": "Validation weights matched the baseline exactly. The SHY hurdle only changed 2006-2014 holdings."
+    }
+  ],
+  "generalization": {
+    "used_as_selection_window": false,
+    "new_ideas_accepted": [],
+    "disjoint_names": 443,
+    "long_history_names": 326,
+    "original_test_top5_share": 0.624,
+    "original_test_top": ["AVGO", "NVDA", "AMD", "LLY", "META"],
+    "long_history_test_selection_mean_annual": 0.0411,
+    "long_history_test_selection_t": 0.88,
+    "post_addition_test_selection_mean_annual": 0.0219,
+    "post_addition_test_selection_t": 0.53,
+    "placebo_seeds": 20,
+    "placebo_fraction_below_real": 1.0,
+    "claim": "No disjoint slice has a selection t-stat above 2. The original test profit is concentrated in five names. The champion is unchanged."
+  },
+  "continuation": {
+    "rounds": 2,
+    "accepted": [],
+    "winner": null,
+    "locked_test_used_to_choose": false,
+    "stop_reason": "Round A and round B both accepted nothing under the original validation rule. The champion is unchanged.",
+    "nearest_miss": {
+      "name": "xsmom-6-1-top20",
+      "validation_sharpe": 1.173,
+      "validation_active_sharpe": 0.579,
+      "validation_max_dd": -0.352,
+      "year_win_fraction": 0.43,
+      "reasons": ["year-win fraction 0.43", "drawdown -0.352 vs -0.298"]
+    }
+  }
+}

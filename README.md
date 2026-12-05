@@ -44,6 +44,10 @@ Do these in order. Logged signed next-day return models already have holdout R²
 
 The same list is the todo on [docs/ml/index.md](docs/ml/index.md).
 
+## AI experiments
+
+Agent-written research is in [ai-experiments](ai-experiments/README.md), separate from the loaders and logged ML runs above.
+
 ## Loader, cleaning, time split
 
 ```python

@@ -17,4 +17,12 @@ data/raw-yfinance/**
 data/clean-yfinance/**
 !data/raw-yfinance/.gitkeep
 
+# Adjusted-close cache for the stock backtest in ai-experiments
+ai-experiments/data/backtest-cache/**
+!ai-experiments/data/backtest-cache/.gitkeep
+ai-experiments/data/backtest-holdout/**
+!ai-experiments/data/backtest-holdout/.gitkeep
+ai-experiments/data/backtest-tse/**
+!ai-experiments/data/backtest-tse/.gitkeep
+
 .DS_Store
