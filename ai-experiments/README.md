@@ -15,6 +15,7 @@ ai-experiments/
     backtest-cache/      original 59 names, SPY, SHY
     backtest-holdout/    disjoint S&P names
     backtest-tse/        Nikkei 225 names
+    backtest-pit/        point-in-time S&P 500 prices; membership.csv is stored
 ```
 
 `EXPERIMENT_ROOT` in `backtest/constants.py` is this folder. Caches and result files are resolved from there, so a run does not write into the repo-root `data/` or `results/` trees. `BACKTEST_CACHE` overrides the original-universe cache directory.
@@ -39,6 +40,7 @@ A strategy may use prices through the close of day t. It writes weights on month
 | `constants.py` | Universe, costs, windows, acceptance thresholds |
 | `data.py` | Download and load the original universe. Past-only 5-day price fill |
 | `holdout.py` | Disjoint S&P names. Stored constituent list, separate cache |
+| `pit.py` | Same frozen rule on S&P 500 members as of each month-end |
 | `tse.py` | Same frozen rule on current Nikkei 225 names, in yen |
 | `market.py` | Prices, benchmark, cash, sector labels |
 | `signals.py` | Month-ends, investable mask, trailing return, top-fraction weights |
@@ -62,6 +64,7 @@ A strategy may use prices through the close of day t. It writes weights on month
 | `docs/generalization.md` | Disjoint S&P check. Did not retune |
 | `docs/confidence.md` | How much of the champion is a stock-picking edge |
 | `docs/tse.md` | Nikkei check, after dropping three broken adjusted joins |
+| `docs/pit.md` | Point-in-time S&P 500 check. Did not retune |
 | `results/` | The JSON and PNG files those write-ups cite |
 
 ## Commands
@@ -75,6 +78,8 @@ python ai-experiments/backtest/run.py backtest --final
 python ai-experiments/backtest/generalize.py
 python ai-experiments/backtest/continue_search.py
 python ai-experiments/backtest/tse.py
+python ai-experiments/backtest/pit.py
+python ai-experiments/backtest/pit.py patterns
 pytest ai-experiments/tests
 ```
 
