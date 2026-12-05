@@ -25,6 +25,6 @@ fetch-ml4t = "ml_trading.fetch:main"
 include = ["ml_trading*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
+testpaths = ["tests", "ai-experiments/tests"]
+pythonpath = [".", "ai-experiments"]
 addopts = "-q"

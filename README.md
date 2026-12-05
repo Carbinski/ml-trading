@@ -44,18 +44,9 @@ Do these in order. Logged signed next-day return models already have holdout R²
 
 The same list is the todo on [docs/ml/index.md](docs/ml/index.md).
 
-## Stock backtest
+## AI experiments
 
-Research backtest of a long-only 12-1 momentum book. No broker and no orders. Design, costs, and the accept/reject rule are in [docs/backtest/plan.md](docs/backtest/plan.md).
-
-```bash
-python src/backtest/run.py download
-python src/backtest/run.py backtest
-python src/backtest/run.py backtest --final   # locked test, one confirmation read
-python src/backtest/generalize.py         # disjoint S&P check; does not retune
-python src/backtest/continue_search.py    # two pre-registered rounds; validation only
-python src/backtest/tse.py                # same rule on the Nikkei 225; does not retune
-```
+Agent-written research is in [ai-experiments](ai-experiments/README.md), separate from the loaders and logged ML runs above.
 
 ## Loader, cleaning, time split
 
