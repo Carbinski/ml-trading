@@ -44,4 +44,6 @@ The same frozen rule on 222 current Nikkei names, in yen, does not raise the sel
 
 A later sample, not this 2022-2026 window, on a list that includes names that left the index, with selection t above 2, and with the profit not sitting in a handful of winners. Train and validation would need the same sign as that new sample. None of that is in hand.
 
+A point-in-time S&P 500 membership file, including names that later left, is scored in `ai-experiments/docs/pit.md`. On the names Yahoo still prices, locked-test selection versus equal weight is +2.8% a year (t = 0.57), and the book compounded at 0.112 versus 0.105 for SPY. That is the kind of list this section asked for, and the selection t-stat does not clear 2. Yahoo is missing many dead tickers, so the early years still cover only about 56% of the index in 2006 and about 92% in 2022. The US champion is unchanged.
+
 Until then the frozen spec is a research book: same 59 names, same lag, no refit on 2022-2026, and a drawdown budget of at least the train window (-48%). It is not evidence for sizing a stock-picking edge.

@@ -58,6 +58,11 @@ def _fetch(symbol: str, start: str, end: str) -> pd.DataFrame:
             with urllib.request.urlopen(request, timeout=30) as response:
                 payload = json.loads(response.read().decode())
             return parse_chart_payload(payload)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise RuntimeError(f"{symbol}: {exc}") from exc
+            last_error = exc
+            time.sleep(1.5 * (attempt + 1))
         except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
             last_error = exc
             time.sleep(1.5 * (attempt + 1))
