@@ -27,4 +27,7 @@ ai-experiments/data/backtest-tse/**
 ai-experiments/data/backtest-pit/**
 !ai-experiments/data/backtest-pit/membership.csv
 
+# Local proof from verify-ml-trading runs
+.cursor/skills/verify-ml-trading/artifacts/
+
 .DS_Store
