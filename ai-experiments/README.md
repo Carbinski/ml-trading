@@ -1,6 +1,6 @@
 # AI experiments
 
-This folder is the agent-written research. Loaders, chronological splits, and the logged ML runs stay at the repo root (`src/`, `docs/ml/`, `data/ml4t`, `data/clean-yfinance`). Nothing here places orders.
+This folder is the agent-written research. The Yahoo cache and the logged ML runs stay at the repo root (`src/`, `docs/ml/`, `data/clean-yfinance`). Nothing here places orders.
 
 The folder name has a hyphen, so it is not a Python package. The package inside it is `backtest`. Scripts insert this folder on `sys.path` before they import. Pytest does the same through `pythonpath` in `pyproject.toml`.
 

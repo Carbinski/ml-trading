@@ -2,6 +2,8 @@
 
 Living record of learning algorithms tried in this repo: current status, latest metrics, and links to version history.
 
+Logged runs use `data/clean-yfinance`. Cache layout and the split date are in [docs/data.md](../data.md).
+
 ## Status board
 
 | Method | Version | Status | Data | Target | Symbols trained | Key metrics | Page |

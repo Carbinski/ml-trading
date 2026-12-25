@@ -1,37 +1,45 @@
 # ml-trading
 
-Learning repo: price loaders, chronological splits, and logged ML experiments.
+Learning repo: Yahoo price cache, chronological splits, and logged ML experiments.
+
+This is a learning repo. Nothing here places orders.
 
 ## Setup
 
-Python 3.11+. Pandas is the only runtime dependency.
+Python 3.11+. Package metadata lists pandas. Experiment scripts also import numpy, scikit-learn, matplotlib, and yfinance.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-pytest
+pip install numpy scikit-learn matplotlib yfinance
+pytest ai-experiments/tests
 ```
 
-## Data (stale)
+`tests/` still imports the removed `ml_trading` package, so a bare `pytest` fails at collection.
 
-Uses the old course CSVs mirrored at
-[JeffreyJackovich/machine-learning-for-trading](https://github.com/JeffreyJackovich/machine-learning-for-trading/tree/master/Part%201-manipulating_financial_data_in_python/data)
-(pinned commit `08763f80649604158040dd1559925b3b90c97d32`).
+## Data
+
+Logged runs use a local Yahoo cache in `data/clean-yfinance` (gitignored). Download and clean with the scripts in `src/data/`. Do not commit or redistribute those CSVs.
 
 ```bash
-python -m ml_trading.fetch                       # starter symbols into data/ml4t/
-python -m ml_trading.fetch --symbols SPY,FAKE1,FAKE2
-python -m ml_trading.fetch --all                 # full data folder via GitHub zipball
+python src/data/yfinance_dl_raw.py
+python src/data/yfinance_clean.py
 ```
 
-Details (file layout, missing sessions, fetch flags): [docs/data.md](docs/data.md).
-
-## Experiment data
-
-Logged runs use a local Yahoo cache in `data/clean-yfinance` (gitignored). Download scripts are in `src/data/`. Do not commit or redistribute those CSVs.
+Details (cache layout, cleaning, leftover ML4T files): [docs/data.md](docs/data.md).
 
 Experiment log: [docs/ml/index.md](docs/ml/index.md).
+
+## Layout
+
+```
+src/data/            Yahoo download and clean
+src/ml/              logged experiment scripts
+src/ml/config.py     symbols, paths, cutoff
+docs/ml/             experiment log
+ai-experiments/      agent-written momentum backtest
+```
 
 ## What to work on
 
@@ -46,27 +54,12 @@ The same list is the todo on [docs/ml/index.md](docs/ml/index.md).
 
 ## AI experiments
 
-Agent-written research is in [ai-experiments](ai-experiments/README.md), separate from the loaders and logged ML runs above.
+Agent-written research is in [ai-experiments](ai-experiments/README.md), separate from the Yahoo cache and logged ML runs above.
 
-## Loader, cleaning, time split
+## Split rules
 
-```python
-from ml_trading import load_prices, load_panel, time_split
+Scripts read CSVs from `data/clean-yfinance` and split on `CUTOFF` in `src/ml/config.py` (`2024-09-01`).
 
-# SPY trading calendar, missing FAKE2 days stay NaN (no lookahead).
-prices = load_prices(
-    ["SPY", "FAKE1", "FAKE2"],
-    data_dir="tests/fixtures/ml4t",   # or data/ml4t after fetching
-    fill="none",                      # or "ffill" for past-only fill
-)
-
-train, test = time_split(prices, cutoff="2011-01-01")
-assert train.index.max() < test.index.min()
-```
-
-- **Calendar:** dates SPY actually traded. Weekends/holidays are not invented.
-- **Missing bars:** reindex onto that calendar; default leave `NaN`. Optional `ffill` copies the last **past** value only — never bfill / never fill from the future.
-- **Cleaning:** snake_case columns, numeric dtypes, timezone-naive dates, sort ascending, drop/flag bad rows (invalid dates, duplicates, high < low, non-positive prices).
-- **Split:** earlier dates → train, later dates → test. Configurable cutoff. No shuffle, no k-fold across time.
-
-`load_panel(...)` is the same alignment with MultiIndex columns `(field, symbol)`.
+- Dates before the cutoff are train. Dates on or after it are test.
+- No shuffle and no k-fold across time.
+- Cleaning keeps `Date, Open, High, Low, Close, Volume, Adj Close`, drops rows with missing values, and sorts by date. It does not fill from a later bar.

@@ -1,53 +1,52 @@
-# Data: Jackovich ML4T CSVs and later Yahoo pulls
+# Data: Yahoo cache for logged experiments
 
-## Course CSVs
+Logged ML runs read daily bars from `data/clean-yfinance`. Download and clean scripts live in `src/data/`. Paths, symbols, and the split date live in `src/ml/config.py`.
 
-The CSVs in
-[JeffreyJackovich/machine-learning-for-trading `.../data`](https://github.com/JeffreyJackovich/machine-learning-for-trading/tree/master/Part%201-manipulating_financial_data_in_python/data)
-are an old Udacity / Georgia Tech **Machine Learning for Trading** homework dump.
+Do not commit or redistribute the Yahoo CSVs.
 
-They are **not** a live data vendor. Treat them as stale course files:
+## Cache layout
 
-- Pinned commit: `08763f80649604158040dd1559925b3b90c97d32` (repo has no license).
-- About **1005** per-symbol CSVs plus `Lists/*.txt` (~**170MB**). A duplicate tree lives at `ml4t/data/`; this repo fetches only `Part 1-manipulating_financial_data_in_python/data`.
-- Layout (confirmed, not assumed): `{SYMBOL}.csv` with columns `Date, Open, High, Low, Close, Volume, Adj Close`. Dates are timezone-naive `YYYY-MM-DD`, newest row first, weekdays only. SPY in the dump runs **2000-02-01 → 2012-09-12**.
-- Includes **FAKE1** / **FAKE2**, course synthetics (`ML4T-000` … `ML4T-399`, `SINE_*`), and **dead tickers** (examples: `WWY`, `ABI`) with long stretches of volume `000`.
-- **FAKE1** matches the SPY calendar in its 2009–2012 window. **FAKE2** does not: it is missing SPY sessions **2007-10-01..2007-12-31**, **2008-11-13..2008-11-25**, and **2010-06-15..2010-12-31**.
-- Adjustments are frozen as of ~2012 (e.g. AAPL still prints pre-split hundreds).
+| Path | Contents |
+| --- | --- |
+| `data/raw-yfinance/` | Yahoo download, gitignored. Extra columns such as dividends, splits, and `Repaired?` stay in these files |
+| `data/clean-yfinance/` | Cleaned OHLCV used by experiment scripts, gitignored |
+| `src/ml/config.py` | `RAW_DIR`, `CLEAN_DIR`, `STARTING_STOCKS`, `CUTOFF`, `PERIOD` |
 
-Do not commit the full dump (size + no license). Cache it locally.
+`STARTING_STOCKS` is SPY plus 19 names: AAPL, MSFT, GOOG, AMZN, META, NVDA, IBM, JPM, XOM, KO, PG, UNH, JNJ, CAT, UNP, V, NEE, LIN, PLD.
 
-### Fetch / cache
+The local cache used by the logged runs has 20 CSVs. Nineteen names run 2016-09-01 through 2026-08-31 (2512 rows). SPY runs 2001-09-04 through 2026-09-01 (6285 rows). `PERIOD` in config is `"10y"`. The download script skips a ticker when `data/raw-yfinance/{TICKER}.csv` already exists, so a longer SPY file stays until that raw CSV is deleted.
+
+## Download and clean
 
 ```bash
-python -m ml_trading.fetch                  # starter: SPY, FAKE1, FAKE2, AAPL, IBM, GOOG
-python -m ml_trading.fetch --symbols SPY,FAKE1,FAKE2
-python -m ml_trading.fetch --all            # zipball of the data folder (~170MB)
-python -m ml_trading.fetch --all --skip-synthetic
-python -m ml_trading.fetch --list           # remote symbol names
+python src/data/yfinance_dl_raw.py
+python src/data/yfinance_clean.py
 ```
 
-Files land in `data/ml4t/` (gitignored). Tests use `tests/fixtures/ml4t/` (SPY + FAKE1 + FAKE2 excerpt) and do not need the network.
+`yfinance_dl_raw.py` downloads each `STARTING_STOCKS` ticker with `auto_adjust=False` and `repair=True`, then writes `data/raw-yfinance/{TICKER}.csv`.
 
-Manual equivalent: download
-`https://github.com/JeffreyJackovich/machine-learning-for-trading/archive/08763f80649604158040dd1559925b3b90c97d32.zip`
-and copy `Part 1-manipulating_financial_data_in_python/data/` into `data/ml4t/`.
+`yfinance_clean.py` keeps `Date, Open, High, Low, Close, Volume, Adj Close`, drops rows with any missing value in those columns, parses `Date`, and sorts ascending. It writes `data/clean-yfinance/{TICKER}.csv`.
 
-## Missing-bar policy
+There is no shared loader package. Experiment scripts read the cleaned CSVs themselves.
 
-1. **Trading calendar = SPY dates** in the chosen window (not a weekday range). Weekends and NYSE holidays are already absent from SPY.
-2. Other symbols are **reindexed** onto that calendar. Omitted sessions become `NaN`.
-3. Default fill is **none**. The only other option is **`ffill`** (last known **past** bar). Leading NaNs stay NaN.
-4. **Never** backward-fill or interpolate. That would copy a later price onto an earlier date.
+## Split
 
-Cleaning drops/flags unusable rows (bad dates, duplicate dates, high < low, non-positive prices, unparseable/missing required fields). Volume `000` becomes `0`. Dates are timezone-naive. Cleaning does **not** invent missing sessions.
+`CUTOFF` is `2024-09-01`. Rows with `Date < CUTOFF` are train. Rows with `Date >= CUTOFF` are test. Splits are chronological. No shuffle and no k-fold across time.
 
-## Time split
+Volatility ridge uses a later test start, `2025-09-01`, and treats `2024-09-01` as a validation cutoff. That window is recorded on the method page.
 
-`time_split(frame, cutoff="2011-01-01")` puts every row with `date < cutoff` in train and `date >= cutoff` in test. No shuffle, no k-fold across time. `assert_no_time_leak` checks `train.index.max() < test.index.min()`.
+## Fill and cleaning rules
 
-## Yahoo / yfinance
+- Cleaning drops incomplete rows. It does not invent sessions.
+- Do not backward-fill or interpolate. That would copy a later price onto an earlier date.
+- Same-day prices used as features for a next-day return from those prices are flagged on the method pages when they apply.
 
-Experiment runs use a local cache in `data/clean-yfinance`. Scripts in `src/data/` download via `yfinance` (`data/raw-yfinance`, then clean). Both trees are gitignored.
+## AI experiment caches
 
-Do not commit or redistribute those CSVs.
+The momentum backtest in `ai-experiments/` keeps its own Yahoo chart-API caches under `ai-experiments/data/`. Those files are gitignored except `backtest-pit/membership.csv`. See [ai-experiments/README.md](../ai-experiments/README.md).
+
+## Leftover ML4T files
+
+Phase 1 used a stale Udacity / Georgia Tech homework dump mirrored at [JeffreyJackovich/machine-learning-for-trading](https://github.com/JeffreyJackovich/machine-learning-for-trading/tree/master/Part%201-manipulating_financial_data_in_python/data) (pinned commit `08763f80649604158040dd1559925b3b90c97d32`). The `ml_trading` fetch and loader package was removed on 2026-08-31.
+
+A local copy may still sit in `data/ml4t/` (gitignored). `tests/fixtures/ml4t/` still holds a tiny SPY / FAKE1 / FAKE2 excerpt. Current experiment scripts do not read those files. The old dump ends in 2012 and is not the data behind the logged runs.

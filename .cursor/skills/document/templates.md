@@ -13,7 +13,7 @@ Living record of learning algorithms tried in this repo: current status, latest 
 
 | Method | Version | Status | Data | Target | Symbols trained | Key metrics | Page |
 |--------|---------|--------|------|--------|-----------------|-------------|------|
-| Parametric linear regression | v1 | current | clean-yfinance, 10y daily | next-day Adj Close return | SPY | MSE …; R² … | [parametric-linear-regression](parametric-linear-regression.md) |
+| Parametric linear regression | v1 | current | clean-yfinance, 10y daily | next-day Adj Close return | SPY | MSE …; R² … | [parametric-linear-regression](regression/parametric-regression/parametric-linear-regression.md) |
 
 ## How to read this
 
@@ -24,7 +24,7 @@ Add or update rows only from a documented training run.
 
 Only include families that exist. If you want groupings later, use short headers (`## Regression`) above subsets of the table. Do not add empty family sections.
 
-## Method page: `docs/ml/<method-id>.md`
+## Method page: `docs/ml/<family>/<method-id>.md`
 
 ```markdown
 # <Method name>

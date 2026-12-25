@@ -24,11 +24,11 @@ If terminal output is missing and metrics cannot be recovered from the script, a
 ## Where docs live
 
 ```
-docs/ml/index.md           # status board + comparison across methods
-docs/ml/<method-id>.md     # version history for one method
+docs/ml/index.md                         # status board + comparison across methods
+docs/ml/<family>/<method-id>.md          # version history for one method
 ```
 
-`<method-id>` is kebab-case, stable for the algorithm family, not the version. Examples: `parametric-linear-regression`, `knn`, `decision-tree`.
+`<method-id>` is kebab-case, stable for the algorithm family, not the version. Examples: `parametric-linear-regression`, `knn`, `decision-tree`. Current pages live under `docs/ml/regression/`, `docs/ml/ensemble-learning/`, and `docs/ml/reinforcement-learning/`.
 
 Create `docs/ml/index.md` if it is missing. Create the method page on first run of that method.
 
@@ -56,7 +56,7 @@ A **method** is the algorithm family (parametric linear regression, kNN). Keep o
 
 A **version** (`v1`, `v2`, ...) is a distinct setup of that method. Increment when any of these change:
 
-- Data source or quality (`data/clean-yfinance` vs `data/ml4t`, different cleaning)
+- Data source or quality (`data/clean-yfinance` window or cleaning change; leftover `data/ml4t` is not the logged-run cache)
 - Universe or which symbols were actually trained
 - Target definition
 - Feature set
@@ -119,7 +119,7 @@ Flag these in the version notes when they apply. Do not lecture in the chat repl
 - Lookahead: `bfill`, shuffle, or k-fold across time
 - Target and features on incompatible scales
 - Trained on one symbol after loading many
-- Stale ML4T homework dump (ends 2012) vs local Yahoo cache
+- Leftover ML4T homework dump (ends 2012) used in place of the local Yahoo cache
 - Missing or unusable metrics
 
 This repo's hard rules: chronological split, no lookahead fills, no brokerage or order code, do not call the work a live bot.

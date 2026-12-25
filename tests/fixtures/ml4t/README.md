@@ -7,7 +7,7 @@ https://github.com/JeffreyJackovich/machine-learning-for-trading
 
 Included symbols: `SPY`, `FAKE1`, `FAKE2`.
 
-Date windows (enough for tests, not a full history):
+Date windows (enough for the old loader tests, not a full history):
 
 - 2010-06-10 .. 2010-06-18
 - 2010-12-30 .. 2011-01-05
@@ -18,4 +18,5 @@ resume). `FAKE1` matches SPY dates in this window. Files are still newest-first
 with columns `Date, Open, High, Low, Close, Volume, Adj Close`.
 
 This is stale homework data (FAKE names, dead tickers in the full dump, prices
-that predate later splits). It is **not** a live market vendor.
+that predate later splits). It is leftover fixture data from the removed
+`ml_trading` loader. Current experiment scripts read `data/clean-yfinance`.
