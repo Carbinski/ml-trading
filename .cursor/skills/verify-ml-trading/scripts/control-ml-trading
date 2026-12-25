@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Drive ml-trading CLI verification and capture evidence."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = SKILL_DIR.parents[2]
+VENV_PYTHON = REPO_ROOT / ".venv" / "bin" / "python"
+CLEAN_DIR = REPO_ROOT / "data" / "clean-yfinance"
+RAW_DIR = REPO_ROOT / "data" / "raw-yfinance"
+BACKTEST_CACHE = REPO_ROOT / "ai-experiments" / "data" / "backtest-cache"
+LOCK_PATH = SKILL_DIR / "artifacts" / ".drive.lock"
+STARTING_STOCKS = [
+    "SPY",
+    "AAPL",
+    "MSFT",
+    "GOOG",
+    "AMZN",
+    "META",
+    "NVDA",
+    "IBM",
+    "JPM",
+    "XOM",
+    "KO",
+    "PG",
+    "UNH",
+    "JNJ",
+    "CAT",
+    "UNP",
+    "V",
+    "NEE",
+    "LIN",
+    "PLD",
+]
+OHLCV_COLUMNS = ["Date", "Open", "High", "Low", "Close", "Volume", "Adj Close"]
+
+
+def _python() -> str:
+    if VENV_PYTHON.exists():
+        return str(VENV_PYTHON)
+    return sys.executable
+
+
+def _csv_names(directory: Path) -> list[str]:
+    if not directory.is_dir():
+        return []
+    return sorted(path.name for path in directory.glob("*.csv"))
+
+
+def doctor() -> int:
+    report: dict[str, object] = {
+        "repo": str(REPO_ROOT),
+        "python": _python(),
+        "venv_present": VENV_PYTHON.exists(),
+        "clean_csvs": _csv_names(CLEAN_DIR),
+        "raw_csvs": _csv_names(RAW_DIR),
+        "backtest_cache_csvs": _csv_names(BACKTEST_CACHE),
+        "lock_held": LOCK_PATH.exists(),
+    }
+    missing_clean = [f"{symbol}.csv" for symbol in STARTING_STOCKS if not (CLEAN_DIR / f"{symbol}.csv").exists()]
+    report["missing_clean"] = missing_clean
+
+    imports_ok = True
+    import_error = ""
+    probe = subprocess.run(
+        [
+            _python(),
+            "-c",
+            "import pandas, numpy, sklearn, matplotlib, yfinance, pytest; print('imports-ok')",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if probe.returncode != 0 or "imports-ok" not in probe.stdout:
+        imports_ok = False
+        import_error = (probe.stderr or probe.stdout).strip()
+    report["imports_ok"] = imports_ok
+    if import_error:
+        report["import_error"] = import_error
+
+    header_ok = True
+    header_errors: list[str] = []
+    spy = CLEAN_DIR / "SPY.csv"
+    if spy.exists():
+        header = spy.read_text(encoding="utf-8").splitlines()[0].split(",")
+        missing_cols = [column for column in OHLCV_COLUMNS if column not in header]
+        if missing_cols:
+            header_ok = False
+            header_errors.append(f"SPY.csv missing {missing_cols}")
+    else:
+        header_ok = False
+        header_errors.append("SPY.csv missing")
+    report["clean_header_ok"] = header_ok
+    if header_errors:
+        report["header_errors"] = header_errors
+
+    ready = (
+        VENV_PYTHON.exists()
+        and imports_ok
+        and not missing_clean
+        and header_ok
+        and not LOCK_PATH.exists()
+    )
+    report["ready"] = ready
+    print(json.dumps(report, indent=2))
+    return 0 if ready else 1
+
+
+def _acquire_lock() -> None:
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if LOCK_PATH.exists():
+        held = LOCK_PATH.read_text(encoding="utf-8").strip()
+        raise SystemExit(f"another verification drive holds the lock: {held}")
+    LOCK_PATH.write_text(f"pid={os.getpid()} started={datetime.now(timezone.utc).isoformat()}\n", encoding="utf-8")
+
+
+def _release_lock() -> None:
+    if LOCK_PATH.exists():
+        LOCK_PATH.unlink()
+
+
+def run_command(evidence_dir: Path, command: list[str]) -> int:
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env["MPLBACKEND"] = "Agg"
+    env["PYTHONUNBUFFERED"] = "1"
+    started = datetime.now(timezone.utc).isoformat()
+    completed = subprocess.run(
+        command,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    finished = datetime.now(timezone.utc).isoformat()
+    (evidence_dir / "command.txt").write_text(" ".join(command) + "\n", encoding="utf-8")
+    (evidence_dir / "stdout.txt").write_text(completed.stdout, encoding="utf-8")
+    (evidence_dir / "stderr.txt").write_text(completed.stderr, encoding="utf-8")
+    meta = {
+        "command": command,
+        "cwd": str(REPO_ROOT),
+        "exit_code": completed.returncode,
+        "started": started,
+        "finished": finished,
+        "python": _python(),
+    }
+    (evidence_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    sys.stdout.write(completed.stdout)
+    sys.stderr.write(completed.stderr)
+    return completed.returncode
+
+
+def checksum_clean(evidence_dir: Path) -> int:
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for path in sorted(CLEAN_DIR.glob("*.csv")):
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        rows.append({"file": path.name, "sha256": digest, "bytes": path.stat().st_size})
+    payload = {"dir": str(CLEAN_DIR), "files": rows}
+    (evidence_dir / "clean-checksums.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(payload, indent=2))
+    return 0 if rows else 1
+
+
+def cleanup() -> int:
+    _release_lock()
+    print(json.dumps({"lock_released": True, "artifacts": str(SKILL_DIR / "artifacts")}, indent=2))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="ml-trading verification helper")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("doctor", help="read-only readiness check")
+    sub.add_parser("cleanup", help="release the drive lock; keep artifacts")
+
+    checksum = sub.add_parser("checksum-clean", help="hash cleaned Yahoo CSVs")
+    checksum.add_argument("--evidence", required=True)
+
+    run = sub.add_parser("run", help="run a repo command and capture evidence")
+    run.add_argument("--evidence", required=True)
+    run.add_argument("cmd", nargs=argparse.REMAINDER)
+
+    args = parser.parse_args()
+    if args.command == "doctor":
+        return doctor()
+    if args.command == "cleanup":
+        return cleanup()
+    if args.command == "checksum-clean":
+        return checksum_clean(Path(args.evidence))
+    if args.command == "run":
+        command = list(args.cmd)
+        if command and command[0] == "--":
+            command = command[1:]
+        if not command:
+            raise SystemExit("control-ml-trading run --evidence DIR -- <command>")
+        _acquire_lock()
+        try:
+            return run_command(Path(args.evidence), command)
+        finally:
+            _release_lock()
+    raise SystemExit(f"unknown command {args.command}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
